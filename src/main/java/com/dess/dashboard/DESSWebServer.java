@@ -103,6 +103,7 @@ public class DESSWebServer {
         server.createContext("/api/login", DESSWebServer::handleLogin);
         server.createContext("/api/data", DESSWebServer::handleData);
         server.createContext("/api/balance-sheet", DESSWebServer::handleAddBalance);
+        server.createContext("/api/balance-sheet/delete", DESSWebServer::handleDeleteBalance);
         server.setExecutor(null);
         server.start();
         System.out.println("DESSWebServer listening on port " + port);
@@ -195,6 +196,21 @@ public class DESSWebServer {
             balanceSheetCol.insertOne(new Document("category", cat).append("name", name).append("amount", amt));
         } else {
             addFallback(cat, name, amt);
+        }
+        sendJson(ex, 200, "{\"ok\":true}");
+    }
+
+    private static void handleDeleteBalance(HttpExchange ex) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+            sendJson(ex, 405, "{\"ok\":false}");
+            return;
+        }
+        String body = readBody(ex);
+        String name = extractJson(body, "name");
+        if (balanceSheetCol != null) {
+            balanceSheetCol.deleteOne(new Document("name", name));
+        } else {
+            fallbackBalance.removeIf(m -> name.equals(m.get("name")));
         }
         sendJson(ex, 200, "{\"ok\":true}");
     }
@@ -403,7 +419,7 @@ function showTab(tab,btn){
           <input id="bAmt" placeholder="Amount (R)" type="number" style="width:140px">
           <button onclick="addAcc()" style="padding:8px 16px;border:none;border-radius:8px;background:#0B4FD6;color:#fff;font-weight:700;cursor:pointer">Save Account</button>
         </div>
-        <table><thead><tr><th>Category</th><th>Account Name</th><th>Amount (ZAR)</th></tr></thead><tbody>${data.accounts.map(a=>`<tr><td><span class="badge-b">${a.category}</span></td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td></tr>`).join('')}</tbody></table>
+        <table><thead><tr><th>Category</th><th>Account Name</th><th>Amount (ZAR)</th><th>Action</th></tr></thead><tbody>${data.accounts.map(a=>`<tr><td><span class="badge-b">${a.category}</span></td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td><td><button onclick="delAcc('${a.name.replace(/'/g,"\\'")}')" style="padding:4px 10px;border:none;border-radius:6px;background:#FFF0E3;color:#C73232;font-weight:700;cursor:pointer">Delete</button></td></tr>`).join('')}</tbody></table>
       </div>`;
   } else if(tab==='ratios'){
     const cr=(data.cl?data.ca/data.cl:0).toFixed(2), de=(data.eq?(data.cl+data.ncl)/data.eq:0).toFixed(2), npm=(data.rev?(data.margin/data.rev)*100:0).toFixed(1);
@@ -426,14 +442,27 @@ function showTab(tab,btn){
     ]}});
   } else {
     const label=DEPTS.find(x=>x[0]===tab)?.[1]||'Department';
+    const rows={
+      train:[['Working at Heights (US 229998)','Maseru Rig Facility','Mpho Matsoso','Confirmed'],['First Aid Level 1 & 2','Johannesburg Hub','K. Sithole','Pending']],
+      files:[['Letseng Diamond Mine','Contractor Legal Safety File V4','Rethabile Nkoe','Published'],['Vodacom Lesotho Towers','Rigging Hazard Task Plan','Dr. K. Maseli','Awaiting Approval']],
+      site:[['Letseng Diamond Mining Pit Rig #3','Kamohelo Rantho','High Risk','Passed'],['Katse Dam Hydro Intake','Lisebo Mohapi','Low Risk','Findings Open']],
+      env:[['Water Use Licence (WUL)','Maseru Regional Ops','2025-09-15','Valid'],['Air Quality & Dust Permit','Katse Mining Corridor','2024-12-18','Expiring Soon']],
+      hr:[['Mpho Matsoso','Lead Heights Facilitator','Maseru Rig','Active On Duty'],['Nthabiseng Lerotholi','Maseru Front Desk Head','Maseru Office','Leave Pending (2-5 Dec)']],
+      it:[['sysadmin','Created user lerato.ntsane','IT_ADMIN','Pending Review'],['unknown_ip','Failed login attempt','BLOCKED','Blocked']]
+    }[tab]||data.accounts.slice(0,6).map(a=>[a.category,a.name,fmt(a.amount),'Active']);
     mainContent.innerHTML=`
       <div class="banner"><div style="font-size:15px;font-weight:700">${label} <span class="role-pill">Active Role: ${user.role}</span></div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Departmental workspace synced with DESS Group governance and branch visibility rules.</div></div>
-      <div class="card"><table><thead><tr><th>Category</th><th>Account / Record</th><th>Amount (ZAR)</th></tr></thead><tbody>${data.accounts.slice(0,8).map(a=>`<tr><td><span class="badge-b">${a.category}</span></td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="card"><table><thead><tr><th>Item / Staff</th><th>Details / Location</th><th>Owner / Metric</th><th>Status / Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="${r[3]==='Confirmed'||r[3]==='Published'||r[3]==='Passed'||r[3]==='Valid'||r[3]==='Active On Duty'||r[3]==='Active'?'badge-b':'badge-o'}">${r[3]}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
 }
 async function addAcc(){
   if(!bName.value||!bAmt.value)return;
   await fetch('/api/balance-sheet',{method:'POST',body:JSON.stringify({category:bCat.value,name:bName.value,amount:parseFloat(bAmt.value)})});
+  data=await (await fetch('/api/data')).json();
+  showTab('ledger');
+}
+async function delAcc(name){
+  await fetch('/api/balance-sheet/delete',{method:'POST',body:JSON.stringify({name})});
   data=await (await fetch('/api/data')).json();
   showTab('ledger');
 }
