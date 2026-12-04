@@ -482,10 +482,55 @@ function showTab(tab,btn){
           ['admin','Executive director approval sign-off','EXECUTIVE_ADMIN','Today 10:14','Verified','Lefa Molefe (Security Admin)'],
           ['sysadmin','Created new user account — lerato.ntsane','IT_ADMIN','2024-11-15 09:00','Pending Review','Awaiting Security Admin'],
           ['unknown_ip','Failed login attempt (3 incorrect passwords)','BLOCKED','Yesterday 22:05','Blocked','Lefa Molefe (Security Admin)']
+        ],
+        sales:[
+          ['INV-2024-001','Maseru Construction Consortium','Working-at-Heights Certification','Maseru Branch',145000,'Paid'],
+          ['INV-2024-002','Letseng Diamond Mine','Contractor Safety Files & Legal Register','Lesotho Highlands',280000,'Paid'],
+          ['INV-2024-003','Econet Telecom Lesotho','Tower Climbing & Fall Arrest Training','Maseru HQ',95000,'Pending'],
+          ['INV-2024-004','Vodacom Lesotho Tower Division','Comprehensive Site Compliance Audit','Maseru HQ',115000,'Paid'],
+          ['INV-2024-005','Lesotho Highlands Dev Authority (LHDA)','HSE Site Audit & Hazard Identification','Katse Operations',185000,'Pending'],
+          ['INV-2024-006','Standard Lesotho Bank Properties','Emergency Evacuation & Fire Safety Training','Maseru Branch',68000,'Overdue'],
+          ['INV-2024-007','Frasers General Dealer','Warehouse Safety File Compilation','Maseru Branch',42000,'Paid']
         ]
       };
     }
     const st=window._deptState;
+    if(tab==='sales'||tab==='fin'||tab==='client'){
+      const invs=st.sales;
+      const totRev=invs.reduce((a,r)=>a+r[4],0), totPaid=invs.filter(r=>r[5]==='Paid').reduce((a,r)=>a+r[4],0), totAr=totRev-totPaid;
+      const kpiHtml=tab==='sales'?`
+        <div class="kpis">
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">OPEN QUOTES</div><h2 style="color:#0B4FD6;margin:6px 0">27 Quotes</h2><span class="badge-b">+4 This Week</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">WON THIS MONTH</div><h2 style="color:#FF7A1A;margin:6px 0">9 Accepted</h2><span class="badge-o">+2 From Target</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">PIPELINE VALUE</div><h2 style="color:#3D7BFF;margin:6px 0">${fmt(totRev)}</h2><span class="badge-b">+14% Growth</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">RENEWALS DUE</div><h2 style="color:#E5640A;margin:6px 0">12 Accounts</h2><span class="badge-o">Action Required</span></div>
+        </div>
+        <div class="card" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <b style="color:#0B4FD6">+ Issue Service Invoice:</b>
+          <input id="sCli" placeholder="Client (e.g. Letseng Mine)" style="width:190px">
+          <select id="sSrv" style="width:210px"><option>Working-at-Heights Certification</option><option>Contractor Safety Files &amp; Legal Register</option><option>Comprehensive Site Compliance Audit</option></select>
+          <input id="sAmt" placeholder="Amount (R)" type="number" style="width:120px">
+          <select id="sStat" style="width:110px"><option>Pending</option><option>Paid</option></select>
+          <button onclick="st.sales.unshift(['INV-2024-0'+(st.sales.length+1),sCli.value||'New Client',sSrv.value,'Maseru HQ',parseFloat(sAmt.value||50000),sStat.value]);showTab('sales')" style="padding:8px 16px;border:none;border-radius:8px;background:#FF7A1A;color:#fff;font-weight:700;cursor:pointer">Issue Invoice</button>
+        </div>`:(tab==='fin'?`
+        <div class="kpis">
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">OUTSTANDING AR</div><h2 style="color:#FF7A1A;margin:6px 0">${fmt(totAr)}</h2><span class="badge-o">Chase Accounts</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">PAYMENTS RECEIVED</div><h2 style="color:#0B4FD6;margin:6px 0">${fmt(totPaid)}</h2><span class="badge-b">+10% Increase</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">TOTAL INVOICED</div><h2 style="color:#3D7BFF;margin:6px 0">${fmt(totRev)}</h2><span class="badge-b">${invs.length} Invoices</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">OUTSTANDING AP (GEAR)</div><h2 style="color:#E5640A;margin:6px 0">${fmt(data.cost)}</h2><span class="badge-o">Pending Vendors</span></div>
+        </div>`:`
+        <div class="kpis">
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">TRAINED STAFF</div><h2 style="color:#0B4FD6;margin:6px 0">38 Certified</h2><span class="badge-b">Valid Qualifications</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">VALID CERTIFICATES</div><h2 style="color:#16A085;margin:6px 0">34 Current</h2><span class="badge-b">Zero Suspensions</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">EXPIRING SOON</div><h2 style="color:#FF7A1A;margin:6px 0">4 Candidates</h2><span class="badge-o">Renewal Due</span></div>
+          <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">OPEN SITE ACTIONS</div><h2 style="color:#E5640A;margin:6px 0">3 Open</h2><span class="badge-o">Pending Verification</span></div>
+        </div>`);
+      mainContent.innerHTML=`
+        <div class="banner"><div style="font-size:15px;font-weight:700">${label} <span class="role-pill">Active Role: ${user.role}</span></div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Win and retain clients, prepare quotes, manage bookings, and handle corporate accounts.</div></div>
+        ${kpiHtml}
+        <div class="card"><table><thead><tr><th>Invoice #</th><th>Client / Entity</th><th>HSE Service Description</th><th>Branch</th><th>Amount (ZAR)</th><th>Payment / Governance</th></tr></thead><tbody>${invs.map((r,i)=>`<tr><td><code><b>${r[0]}</b></code></td><td><b>${r[1]}</b></td><td>${r[2]}</td><td style="color:#0B4FD6">${r[3]}</td><td style="color:#0B4FD6;font-weight:700">${fmt(r[4])}</td><td><span class="${r[5]==='Paid'?'badge-b':'badge-o'}">${r[5]}</span><button onclick="window._deptState.sales[${i}][5]=window._deptState.sales[${i}][5]==='Paid'?'Pending':'Paid';showTab('${tab}')" style="margin-left:8px;padding:3px 10px;border:1px solid #DCE5F5;border-radius:6px;background:#fff;font-size:11px;font-weight:700;cursor:pointer">${r[5]==='Paid'?'Undo':'Mark Paid'}</button></td></tr>`).join('')}</tbody></table></div>`;
+      return;
+    }
     let formHtml='';
     if(tab==='train'){
       formHtml=`<div class="card" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
