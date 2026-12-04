@@ -237,117 +237,205 @@ public class DESSWebServer {
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DESS Group — Daily Environmental Safety Solutions</title>
+<title>DESS Group — Daily Environmental Safety Solutions (FIS &amp; Operations)</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-  body{margin:0;font-family:'Segoe UI',sans-serif;background:#F4F8FF;color:#0A1F44}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F4F8FF;color:#0A1F44}
   .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-  .login-card{display:flex;max-width:860px;width:100%;background:#fff;border-radius:20px;box-shadow:0 20px 50px rgba(11,79,214,.12);overflow:hidden;border:1px solid #DCE5F5}
-  .brand{width:42%;background:linear-gradient(135deg,#0B4FD6,#062B7A);color:#fff;padding:38px;display:flex;flex-direction:column;justify-content:space-between}
-  .form-pane{flex:1;padding:38px}
-  label{display:block;font-size:11px;font-weight:700;color:#5B6B8C;margin:12px 0 4px}
-  input,select{width:100%;padding:10px 12px;border:1px solid #DCE5F5;border-radius:10px;font-size:13px;box-sizing:border-box}
-  .btn{width:100%;margin-top:18px;padding:12px;border:none;border-radius:10px;background:linear-gradient(90deg,#FF7A1A,#E5640A);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+  .login-card{display:flex;max-width:860px;width:100%;min-height:520px;background:#fff;border-radius:24px;box-shadow:0 20px 50px rgba(11,79,214,.12);overflow:hidden;border:1.5px solid #DCE5F5}
+  .brand{width:350px;background:linear-gradient(135deg,#0B4FD6 0%,#062B7A 100%);color:#fff;padding:42px 34px;display:flex;flex-direction:column;justify-content:space-between}
+  .logo-row{display:flex;align-items:center;gap:12px}
+  .d-mark{width:44px;height:44px;border-radius:12px;background:#fff;color:#0B4FD6;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;position:relative}
+  .d-dot{width:12px;height:12px;border-radius:50%;background:#FF7A1A;border:2.5px solid #0B4FD6;position:absolute;bottom:-3px;right:-3px}
+  .form-pane{flex:1;padding:38px 44px;display:flex;flex-direction:column;justify-content:center}
+  label{display:block;font-size:10.5px;font-weight:700;color:#5B6B8C;margin:12px 0 4px;letter-spacing:.5px}
+  input,select{width:100%;padding:10px 12px;border:1px solid #DCE5F5;border-radius:10px;font-size:13px;background:#fff;color:#0A1F44}
+  .btn-orange{width:100%;margin-top:18px;padding:12px;border:none;border-radius:10px;background:linear-gradient(90deg,#FF7A1A,#E5640A);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
   .err{color:#C73232;font-size:12px;font-weight:700;margin-top:8px}
-  .app{display:none;min-height:100vh}
-  .topbar{background:#fff;padding:14px 24px;border-bottom:1px solid #DCE5F5;display:flex;justify-content:space-between;align-items:center}
-  .main{max-width:1200px;margin:20px auto;padding:0 20px}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:18px}
-  .card{background:#fff;border:1px solid #DCE5F5;border-radius:14px;padding:16px}
-  .charts{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:18px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:10px;border-bottom:1px solid #EDF2F7;text-align:left}
-  th{color:#5B6B8C;font-size:11px;text-transform:uppercase}
-  @media(max-width:760px){.login-card{flex-direction:column}.brand{width:auto}.charts{grid-template-columns:1fr}}
+  .shell{display:none;min-height:100vh;flex-direction:column}
+  .topbar{background:#fff;padding:12px 24px;border-bottom:1px solid #DCE5F5;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 10px rgba(11,79,214,.05)}
+  .body-wrap{display:flex;flex:1;min-height:calc(100vh - 61px)}
+  .sidebar{width:265px;background:linear-gradient(180deg,#0B4FD6 0%,#062B7A 100%);padding:16px 12px;display:flex;flex-direction:column;color:#fff;flex-shrink:0}
+  .who-card{background:rgba(255,255,255,.12);border-radius:12px;padding:10px;margin-bottom:10px}
+  .branch-pill{display:inline-block;background:#FF7A1A;color:#fff;border-radius:99px;padding:2px 8px;font-size:9.5px;font-weight:700;margin-top:4px}
+  .sec-lbl{color:rgba(255,255,255,.6);font-size:9.5px;font-weight:700;padding:8px 6px 4px;letter-spacing:.5px}
+  .nav-btn{width:100%;text-align:left;background:transparent;border:none;color:rgba(255,255,255,.88);padding:7px 10px;border-radius:8px;font-size:12px;cursor:pointer;margin-bottom:2px}
+  .nav-btn:hover{background:rgba(255,255,255,.12)}
+  .nav-btn.active{background:#fff;color:#0B4FD6;font-weight:700}
+  .content{flex:1;padding:18px 22px;overflow-y:auto}
+  .banner{background:#fff;border:1px solid #DCE5F5;border-radius:14px;padding:14px 18px;margin-bottom:16px;box-shadow:0 4px 12px rgba(11,79,214,.04)}
+  .role-pill{display:inline-block;background:#FF7A1A;color:#fff;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:8px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .kpi{background:#fff;border:1px solid #DCE5F5;border-radius:14px;padding:14px 16px;box-shadow:0 4px 12px rgba(11,79,214,.04)}
+  .charts{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-bottom:16px}
+  .card{background:#fff;border:1px solid #DCE5F5;border-radius:16px;padding:16px;box-shadow:0 4px 15px rgba(11,79,214,.05)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:9px 10px;border-bottom:1px solid #EDF2F7;text-align:left}
+  th{color:#5B6B8C;font-size:10.5px;text-transform:uppercase}
+  .badge-b{background:#E6EEFF;color:#0B4FD6;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700}
+  .badge-o{background:#FFF0E3;color:#E5640A;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700}
+  @media(max-width:900px){.login-card,.body-wrap{flex-direction:column}.brand,.sidebar{width:100%}.kpis,.charts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div id="loginView" class="login-wrap">
   <div class="login-card">
     <div class="brand">
-      <div><h2 style="margin:0">DESS Group</h2><small style="opacity:.85">Daily Environmental Safety Solutions</small></div>
-      <div><h1 style="margin:0;font-size:30px">Safe sites.<br><span style="color:#FFB070;font-style:italic">Certified people.</span></h1></div>
-      <div style="font-size:12px;opacity:.85">✓ Accredited HSE &nbsp;|&nbsp; SA &amp; Maseru</div>
+      <div class="logo-row"><div class="d-mark">D<div class="d-dot"></div></div><div><div style="font-size:20px;font-weight:700">DESS Group</div><div style="font-size:11px;opacity:.8">Daily Environmental Safety Solutions</div></div></div>
+      <div><div style="font-size:30px;font-weight:700">Safe sites.</div><div style="font-size:30px;font-weight:700;color:#FFB070;font-style:italic">Certified people.</div><p style="font-size:12.5px;opacity:.85;line-height:1.4">Accredited Working-at-Heights &amp; Environmental Site Safety Solutions.</p></div>
+      <div style="font-size:11.5px;opacity:.85">✓ Accredited HSE &nbsp;|&nbsp; 🇿🇦 SA &nbsp;|&nbsp; 🇱🇸 Maseru</div>
     </div>
     <div class="form-pane">
       <h2 style="margin:0 0 4px">Account Sign In</h2>
-      <p style="margin:0 0 14px;color:#5B6B8C;font-size:12.5px">Enter your department credentials to access the workspace.</p>
+      <p style="margin:0 0 10px;color:#5B6B8C;font-size:12.5px">Please enter your department credentials to access the workspace.</p>
       <label>ASSIGNED ROLE</label>
       <select id="roleSel" onchange="syncCreds()">
         <option value="md|md123">1. Managing Director — Executive / Management</option>
+        <option value="ops.dir|ops123">2. Operations Director — Executive / Management</option>
+        <option value="reg.mgr|reg123">3. Regional Manager (SA &amp; Maseru) — Executive / Management</option>
         <option value="train.mgr|train123">4. Training Manager — Training Dept</option>
-        <option value="comp.mgr|safety123">7. Compliance Manager — Safety Files</option>
-        <option value="hse.mgr|site123">11. HSE Operations Manager — Site Operations</option>
-        <option value="env.mgr|env123">13. Environmental Manager — Environmental</option>
+        <option value="assessor|train123">5. Facilitator / Assessor — Training Dept</option>
+        <option value="train.coord|train123">6. Training Coordinator (Maseru / SA) — Training Dept</option>
+        <option value="comp.mgr|safety123">7. Compliance Manager — Safety Files &amp; Compliance</option>
+        <option value="safety.off|safety123">8. Safety File Officer — Safety Files &amp; Compliance</option>
+        <option value="doc.ctrl|safety123">9. Document Controller — Safety Files &amp; Compliance</option>
+        <option value="comp.auditor|safety123">10. Compliance Auditor — Safety Files &amp; Compliance</option>
+        <option value="hse.mgr|site123">11. HSE Operations Manager — Site Operations (HSE)</option>
+        <option value="she.officer|site123">12. SHE Officer / Site Inspector — Site Operations (HSE)</option>
+        <option value="env.mgr|env123">13. Environmental Manager — Environmental Services</option>
+        <option value="env.off|env123">14. Environmental Officer — Environmental Services</option>
         <option value="sales.mgr|sales123">15. Sales Manager — Sales &amp; Client Services</option>
+        <option value="acc.exec|sales123">16. Account Executive — Sales &amp; Client Services</option>
+        <option value="client.succ|sales123">17. Client Success Officer — Sales &amp; Client Services</option>
         <option value="fin.mgr|finance123">18. Finance Manager — Finance Department</option>
+        <option value="acc.clerk|finance123">19. Accounts Clerk — Finance Department</option>
+        <option value="debtors.off|finance123">20. Debtors Officer — Finance Department</option>
         <option value="hr.mgr|hr123">21. HR Manager — HR &amp; Maseru Admin</option>
+        <option value="hr.off|hr123">22. HR Officer — HR &amp; Maseru Admin</option>
+        <option value="admin.maseru|hr123">23. Maseru Office Administrator / Reception — HR &amp; Maseru Admin</option>
         <option value="sysadmin|it123">24. System Administrator — IT &amp; System Admin</option>
         <option value="sec.admin|it123">25. Security Administrator — IT &amp; System Admin</option>
-        <option value="client|client123">26. Client Admin — External Portals</option>
+        <option value="client|client123">26. Client Admin (External Portal) — External Portals</option>
       </select>
       <label>LOGIN USERNAME</label><input id="u" value="md">
-      <label>OFFICE / BRANCH</label><select><option>Both Branches (Consolidated)</option><option>Maseru Regional Office (Sea-Point)</option><option>South Africa Operations Hub</option></select>
+      <label>OFFICE / BRANCH</label><select id="brSel"><option>Both Branches (Consolidated)</option><option>Maseru Regional Office (Sea-Point)</option><option>South Africa Operations Hub</option></select>
       <label>SECURITY PASSWORD</label><input id="p" type="password" value="md123">
-      <button class="btn" onclick="doLogin()">Sign In to Portal →</button>
+      <button class="btn-orange" onclick="doLogin()">Sign In to Portal →</button>
       <div id="err" class="err"></div>
     </div>
   </div>
 </div>
 
-<div id="appView" class="app">
+<div id="appView" class="shell">
   <div class="topbar">
-    <div><strong>DESS GROUP</strong> • Daily Environmental Safety Solutions</div>
-    <div><span id="who" style="font-weight:700;color:#0B4FD6;margin-right:12px"></span><button onclick="location.reload()" style="padding:6px 12px;border-radius:8px;border:1px solid #DCE5F5;background:#fff;cursor:pointer">Sign Out</button></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="d-mark" style="width:36px;height:36px;font-size:18px;background:#0B4FD6;color:#fff">D<div class="d-dot" style="width:10px;height:10px"></div></div>
+      <div><div style="font-size:13.5px;font-weight:700">DESS GROUP &nbsp;•&nbsp; Daily Environmental Safety Solutions</div><div style="font-size:11px;color:#5B6B8C">Accredited Working-at-Heights &amp; Safety Compliance &nbsp;|&nbsp; Maseru, Lesotho &amp; South Africa</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="background:#E6EEFF;padding:5px 14px;border-radius:20px;text-align:right"><div id="topName" style="color:#0B4FD6;font-size:12px;font-weight:700"></div><div id="topRole" style="color:#5B6B8C;font-size:10px"></div></div>
+      <button onclick="location.reload()" style="padding:7px 14px;border-radius:10px;border:1px solid #DCE5F5;background:#fff;font-weight:700;cursor:pointer">Sign Out</button>
+    </div>
   </div>
-  <div class="main">
-    <div class="kpis">
-      <div class="card"><div style="font-size:11px;color:#5B6B8C;font-weight:700">TOTAL REVENUE</div><h2 id="kRev" style="color:#0B4FD6;margin:6px 0 0">R 0</h2></div>
-      <div class="card"><div style="font-size:11px;color:#5B6B8C;font-weight:700">NET MARGIN</div><h2 id="kMar" style="color:#FF7A1A;margin:6px 0 0">R 0</h2></div>
-      <div class="card"><div style="font-size:11px;color:#5B6B8C;font-weight:700">TOTAL ASSETS</div><h2 id="kAst" style="color:#0B4FD6;margin:6px 0 0">R 0</h2></div>
-      <div class="card"><div style="font-size:11px;color:#5B6B8C;font-weight:700">TOTAL EQUITY</div><h2 id="kEq" style="color:#16A085;margin:6px 0 0">R 0</h2></div>
+  <div class="body-wrap">
+    <div class="sidebar">
+      <div class="who-card"><div id="sideName" style="font-size:12.5px;font-weight:700"></div><div id="sideDept" style="font-size:10.5px;opacity:.85"></div><div id="sideBr" class="branch-pill"></div></div>
+      <div class="sec-lbl">AUTHORISED DEPARTMENTS</div>
+      <div id="deptNav"></div>
+      <div class="sec-lbl">FINANCIAL INTELLIGENCE (FIS)</div>
+      <button class="nav-btn" onclick="showTab('ledger',this)">📋 &nbsp;Balance Sheet Ledger</button>
+      <button class="nav-btn" onclick="showTab('ratios',this)">📈 &nbsp;Plain-English Ratios</button>
+      <button class="nav-btn" onclick="showTab('trends',this)">📉 &nbsp;Forecasting &amp; Trends</button>
+      <div style="flex:1"></div>
+      <button class="btn-orange" style="margin-top:10px;padding:9px" onclick="location.reload()">🔄 Switch Department</button>
     </div>
-    <div class="charts">
-      <div class="card"><h4 style="margin:0 0 10px">CONSOLIDATED REVENUE, COLLECTIONS &amp; MARGIN (ZAR)</h4><canvas id="barC"></canvas></div>
-      <div class="card"><h4 style="margin:0 0 10px">CONSOLIDATED CAPITAL ALLOCATION</h4><canvas id="pieC"></canvas></div>
-    </div>
-    <div class="card">
-      <h4 style="margin:0 0 10px">BALANCE SHEET LEDGER (LIVE)</h4>
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-        <select id="bCat" style="width:190px"><option>Current Assets</option><option>Non-Current Assets</option><option>Current Liabilities</option><option>Non-Current Liabilities</option><option>Equity</option></select>
-        <input id="bName" placeholder="Account Name" style="width:240px">
-        <input id="bAmt" placeholder="Amount (R)" type="number" style="width:140px">
-        <button onclick="addAcc()" style="padding:8px 16px;border:none;border-radius:8px;background:#0B4FD6;color:#fff;font-weight:700;cursor:pointer">Save Account</button>
-      </div>
-      <table><thead><tr><th>Category</th><th>Account Name</th><th>Amount (ZAR)</th></tr></thead><tbody id="tbl"></tbody></table>
-    </div>
+    <div id="mainContent" class="content"></div>
   </div>
 </div>
 
 <script>
 const fmt=n=>'R '+Math.round(n).toLocaleString('en-US');
-function syncCreds(){const [u,p]=document.getElementById('roleSel').value.split('|');document.getElementById('u').value=u;document.getElementById('p').value=p;}
+let user={}, data={};
+const DEPTS=[
+  ['exec','🏛️ 1. Executive / Mgmt'],['train','🧗 2. Training Dept'],['files','📁 3. Safety Files & Compliance'],
+  ['site','🦺 4. Site Operations (HSE)'],['env','🌿 5. Environmental Services'],['sales','💼 6. Sales & Client Services'],
+  ['fin','💰 7. Finance Department'],['hr','👥 8. HR & Maseru Admin'],['it','🔒 9. IT & System Admin'],['client','🌐 10. External Portals']
+];
+function syncCreds(){const [u,p]=roleSel.value.split('|');document.getElementById('u').value=u;document.getElementById('p').value=p;}
 async function doLogin(){
   const res=await fetch('/api/login',{method:'POST',body:JSON.stringify({username:u.value,password:p.value})});
   const d=await res.json();
   if(!d.ok){err.textContent='❌ '+d.error;return;}
-  who.textContent=d.fullName+' ('+d.role+')';
-  loginView.style.display='none';appView.style.display='block';
-  loadData();
+  user={...d,branch:brSel.value};
+  topName.textContent=d.fullName; topRole.textContent=d.role+' ('+user.branch+')';
+  sideName.textContent=d.fullName; sideDept.textContent=d.dept; sideBr.textContent=user.branch;
+  deptNav.innerHTML=DEPTS.map((x,i)=>`<button class="nav-btn ${i===0?'active':''}" onclick="showTab('${x[0]}',this)">${x[1]}</button>`).join('');
+  loginView.style.display='none'; appView.style.display='flex';
+  data=await (await fetch('/api/data')).json();
+  showTab('exec',deptNav.children[0]);
 }
-let barChart,pieChart;
-async function loadData(){
-  const d=await (await fetch('/api/data')).json();
-  kRev.textContent=fmt(d.rev);kMar.textContent=fmt(d.margin);kAst.textContent=fmt(d.ca+d.nca);kEq.textContent=fmt(d.eq);
-  tbl.innerHTML=d.accounts.map(a=>`<tr><td>${a.category}</td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td></tr>`).join('');
-  if(barChart)barChart.destroy();if(pieChart)pieChart.destroy();
-  barChart=new Chart(barC,{type:'bar',data:{labels:['HSE Billed','Collected','Gear Costs','Net Margin'],datasets:[{data:[d.rev,d.col,d.cost,d.margin],backgroundColor:['#0B4FD6','#16A085','#E05D00','#FF7A1A'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}});
-  pieChart=new Chart(pieC,{type:'pie',data:{labels:['Current Assets','Non-Current Assets','Current Liabilities','Equity'],datasets:[{data:[d.ca,d.nca,d.cl,d.eq],backgroundColor:['#0B4FD6','#3D7BFF','#FF7A1A','#6366F1']}]}});
+function showTab(tab,btn){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(tab==='exec'){
+    mainContent.innerHTML=`
+      <div class="banner"><div style="font-size:15px;font-weight:700">🏛️ DEPT 1: EXECUTIVE / MANAGEMENT <span class="role-pill">Active Role: ${user.role}</span></div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Set direction, oversee South Africa and Maseru branches, review performance, and approve key decisions.</div></div>
+      <div class="kpis">
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">TOTAL REVENUE (R)</div><h2 style="color:#0B4FD6;margin:6px 0">${fmt(data.rev)}</h2><span class="badge-b">Live Invoices</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">NET MARGIN</div><h2 style="color:#FF7A1A;margin:6px 0">${fmt(data.margin)}</h2><span class="badge-o">Operating Profit</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">TOTAL ASSETS</div><h2 style="color:#3D7BFF;margin:6px 0">${fmt(data.ca+data.nca)}</h2><span class="badge-b">Consolidated</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">SHAREHOLDER EQUITY</div><h2 style="color:#16A085;margin:6px 0">${fmt(data.eq)}</h2><span class="badge-b">Retained Capital</span></div>
+      </div>
+      <div class="charts">
+        <div class="card"><h4 style="margin:0 0 10px">CONSOLIDATED REVENUE, COLLECTIONS &amp; MARGIN (ZAR)</h4><canvas id="barC"></canvas></div>
+        <div class="card"><h4 style="margin:0 0 10px">CONSOLIDATED CAPITAL ALLOCATION</h4><canvas id="pieC"></canvas></div>
+      </div>`;
+    new Chart(barC,{type:'bar',data:{labels:['HSE Billed','Collected','Gear Costs','Net Margin'],datasets:[{data:[data.rev,data.col,data.cost,data.margin],backgroundColor:['#0B4FD6','#16A085','#E05D00','#FF7A1A'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}});
+    new Chart(pieC,{type:'pie',data:{labels:['Liquid Receivables','Rigs & Equipment','Supplier Liabilities','Retained Equity'],datasets:[{data:[data.ca,data.nca,data.cl,data.eq],backgroundColor:['#0B4FD6','#3D7BFF','#FF7A1A','#6366F1']}]}});
+  } else if(tab==='ledger'){
+    mainContent.innerHTML=`
+      <div class="banner"><div style="font-size:15px;font-weight:700">📋 GENERAL LEDGER — BALANCE SHEET ACCOUNTS</div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Live Balance Sheet accounts in South African Rand (ZAR)</div></div>
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <select id="bCat" style="width:190px"><option>Current Assets</option><option>Non-Current Assets</option><option>Current Liabilities</option><option>Non-Current Liabilities</option><option>Equity</option></select>
+          <input id="bName" placeholder="Account Name" style="width:240px">
+          <input id="bAmt" placeholder="Amount (R)" type="number" style="width:140px">
+          <button onclick="addAcc()" style="padding:8px 16px;border:none;border-radius:8px;background:#0B4FD6;color:#fff;font-weight:700;cursor:pointer">Save Account</button>
+        </div>
+        <table><thead><tr><th>Category</th><th>Account Name</th><th>Amount (ZAR)</th></tr></thead><tbody>${data.accounts.map(a=>`<tr><td><span class="badge-b">${a.category}</span></td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td></tr>`).join('')}</tbody></table>
+      </div>`;
+  } else if(tab==='ratios'){
+    const cr=(data.cl?data.ca/data.cl:0).toFixed(2), de=(data.eq?(data.cl+data.ncl)/data.eq:0).toFixed(2), npm=(data.rev?(data.margin/data.rev)*100:0).toFixed(1);
+    mainContent.innerHTML=`
+      <div class="banner"><div style="font-size:15px;font-weight:700">📈 PLAIN-ENGLISH FINANCIAL RATIOS</div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Real-time liquidity, leverage, and profitability indicators</div></div>
+      <div class="kpis">
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">CURRENT RATIO</div><h2 style="color:#0B4FD6;margin:6px 0">${cr}x</h2><span class="badge-b">Healthy Liquidity</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">DEBT-TO-EQUITY</div><h2 style="color:#FF7A1A;margin:6px 0">${de}x</h2><span class="badge-o">Balanced Leverage</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">NET PROFIT MARGIN</div><h2 style="color:#16A085;margin:6px 0">${npm}%</h2><span class="badge-b">Strong Margin</span></div>
+        <div class="kpi"><div style="font-size:10.5px;color:#5B6B8C;font-weight:700">TOTAL ASSETS</div><h2 style="color:#3D7BFF;margin:6px 0">${fmt(data.ca+data.nca)}</h2><span class="badge-b">Live Balance</span></div>
+      </div>`;
+  } else if(tab==='trends'){
+    const ast=data.ca+data.nca, eq=data.eq, g=ast>0?Math.min(0.18,Math.max(0.06,data.margin/ast)):0.08;
+    mainContent.innerHTML=`
+      <div class="banner"><div style="font-size:15px;font-weight:700">📉 DESS GROUP FINANCIAL FORECASTING &amp; TRENDS</div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">3-year capital and equity trajectory projected from live Balance Sheet totals</div></div>
+      <div class="card"><h4 style="margin:0 0 10px">CAPITAL &amp; EQUITY FORECAST (ZAR)</h4><canvas id="lineC" height="110"></canvas></div>`;
+    new Chart(lineC,{type:'line',data:{labels:['Current (Live)','Year +1 (Est.)','Year +2 (Est.)','Year +3 (Est.)'],datasets:[
+      {label:'Consolidated Assets',data:[ast,ast*(1+g),ast*Math.pow(1+g,2),ast*Math.pow(1+g,3)],borderColor:'#0B4FD6',tension:.25},
+      {label:'Shareholder Equity',data:[eq,eq*(1+g*1.15),eq*Math.pow(1+g*1.15,2),eq*Math.pow(1+g*1.15,3)],borderColor:'#FF7A1A',tension:.25}
+    ]}});
+  } else {
+    const label=DEPTS.find(x=>x[0]===tab)?.[1]||'Department';
+    mainContent.innerHTML=`
+      <div class="banner"><div style="font-size:15px;font-weight:700">${label} <span class="role-pill">Active Role: ${user.role}</span></div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Departmental workspace synced with DESS Group governance and branch visibility rules.</div></div>
+      <div class="card"><table><thead><tr><th>Category</th><th>Account / Record</th><th>Amount (ZAR)</th></tr></thead><tbody>${data.accounts.slice(0,8).map(a=>`<tr><td><span class="badge-b">${a.category}</span></td><td><b>${a.name}</b></td><td>${fmt(a.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
 }
 async function addAcc(){
   if(!bName.value||!bAmt.value)return;
   await fetch('/api/balance-sheet',{method:'POST',body:JSON.stringify({category:bCat.value,name:bName.value,amount:parseFloat(bAmt.value)})});
-  bName.value='';bAmt.value='';loadData();
+  data=await (await fetch('/api/data')).json();
+  showTab('ledger');
 }
 </script>
 </body></html>
