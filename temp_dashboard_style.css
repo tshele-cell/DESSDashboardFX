@@ -1,0 +1,14 @@
+.default-color0.chart-bar { -fx-bar-fill: #38bdf8; }
+.default-color1.chart-bar { -fx-bar-fill: #fbbf24; }
+.default-color0.chart-pie { -fx-pie-color: #38bdf8; }
+.default-color1.chart-pie { -fx-pie-color: #2dd4bf; }
+.default-color2.chart-pie { -fx-pie-color: #fbbf24; }
+.default-color3.chart-pie { -fx-pie-color: #a78bfa; }
+.default-color0.chart-series-line { -fx-stroke: #38bdf8; }
+.default-color1.chart-series-line { -fx-stroke: #a78bfa; }
+.default-color0.chart-line-symbol { -fx-background-color: #38bdf8, white; }
+.default-color1.chart-line-symbol { -fx-background-color: #a78bfa, white; }
+.chart-plot-background { -fx-background-color: transparent; }
+.chart-legend { -fx-background-color: transparent; }
+.chart-legend-item { -fx-text-fill: #e2e8f0; }
+.axis { -fx-tick-label-fill: #94a3b8; }

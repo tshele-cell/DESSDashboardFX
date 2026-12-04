@@ -1,0 +1,33 @@
+.chart { -fx-padding: 12px; }
+.chart-title { -fx-text-fill: #0A1F44; -fx-font-size: 13.5px; -fx-font-weight: bold; }
+.axis-label { -fx-text-fill: #5B6B8C; -fx-font-size: 11px; -fx-font-weight: bold; }
+.axis { -fx-tick-label-fill: #5B6B8C; -fx-tick-label-font-size: 10px; }
+.axis-tick-mark, .axis-minor-tick-mark { -fx-stroke: #DCE5F5; }
+.chart-horizontal-grid-lines { -fx-stroke: #EDF2F7; -fx-stroke-dash-array: 3 4; }
+.chart-vertical-grid-lines { -fx-stroke: transparent; }
+.chart-plot-background { -fx-background-color: transparent; }
+.chart-legend { -fx-background-color: #E6EEFF; -fx-background-radius: 12px; -fx-padding: 8px 14px; -fx-border-color: #DCE5F5; -fx-border-width: 1px; -fx-border-radius: 12px; }
+.chart-legend-item { -fx-text-fill: #0A1F44; -fx-font-size: 11px; -fx-font-weight: bold; }
+.chart-bar { -fx-background-radius: 8px 8px 0 0; -fx-background-insets: 0; -fx-cursor: hand; }
+.default-color0.chart-bar { -fx-bar-fill: #0B4FD6; -fx-background-color: linear-gradient(to bottom, #3D7BFF 0%, #0B4FD6 100%); }
+.default-color1.chart-bar { -fx-bar-fill: #16A085; -fx-background-color: linear-gradient(to bottom, #2ECC71 0%, #16A085 100%); }
+.default-color2.chart-bar { -fx-bar-fill: #E05D00; -fx-background-color: linear-gradient(to bottom, #FF9447 0%, #E05D00 100%); }
+.default-color3.chart-bar { -fx-bar-fill: #FF7A1A; -fx-background-color: linear-gradient(to bottom, #FFB347 0%, #FF7A1A 100%); }
+.chart-pie { -fx-border-color: #FFFFFF; -fx-border-width: 2.5px; -fx-cursor: hand; }
+.chart-pie-label { -fx-fill: #0A1F44; -fx-font-size: 11px; -fx-font-weight: bold; }
+.chart-pie-label-line { -fx-stroke: #5B6B8C; }
+.default-color0.chart-pie { -fx-pie-color: #0B4FD6; }
+.default-color1.chart-pie { -fx-pie-color: #FF7A1A; }
+.default-color2.chart-pie { -fx-pie-color: #3D7BFF; }
+.default-color3.chart-pie { -fx-pie-color: #6366F1; }
+.default-color0.chart-series-line { -fx-stroke: #0B4FD6; -fx-stroke-width: 4px; }
+.default-color1.chart-series-line { -fx-stroke: #FF7A1A; -fx-stroke-width: 4px; }
+.default-color0.chart-line-symbol { -fx-background-color: #0B4FD6, white; -fx-background-radius: 8px; -fx-padding: 6px; -fx-cursor: hand; }
+.default-color1.chart-line-symbol { -fx-background-color: #FF7A1A, white; -fx-background-radius: 8px; -fx-padding: 6px; -fx-cursor: hand; }
+.scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8px; }
+.scroll-bar:vertical .thumb { -fx-background-color: #DCE5F5; -fx-background-radius: 4px; }
+.scroll-bar:vertical .thumb:hover { -fx-background-color: #3D7BFF; }
+.scroll-bar:horizontal { -fx-background-color: transparent; -fx-pref-height: 8px; }
+.scroll-bar:horizontal .thumb { -fx-background-color: #DCE5F5; -fx-background-radius: 4px; }
+.scroll-pane { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.scroll-pane > .viewport { -fx-background-color: transparent; }

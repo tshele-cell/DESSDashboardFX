@@ -1,0 +1,17 @@
+Category,Item,Year 0 (Setup),Year 1,Year 2,Year 3,Total (ZAR),Notes
+Costs - Software & Licensing,JavaFX 21 & JDK 24 (Open Source),0,0,0,0,0,Free open-source runtime
+Costs - Database,MongoDB Community Server & Compass,0,0,0,0,0,Free local/self-hosted database
+Costs - Development & Setup,FIS Design & JavaFX Implementation,18000,0,0,0,18000,Initial build & schema setup
+Costs - Infrastructure,Local Server / Workstation Upgrade & Backups,12000,3000,3000,3000,21000,Storage & automated backup drives
+Costs - Training & Onboarding,Staff Training (Maseru & SA Branches),6000,2000,1500,1500,11000,26-role RBAC & workflow training
+Costs - Maintenance & Support,Ongoing Support & Security Audits,0,6000,6000,6000,18000,Quarterly audit & updates
+Total Costs,,36000,11000,10500,10500,68000,
+,,,,,,,
+Benefits - Time Savings,Automated Financial & Ratio Reporting,0,28000,32000,36000,96000,Eliminates manual spreadsheet consolidation
+Benefits - Error Reduction,Reduced Invoicing & Compliance Errors,0,18000,22000,25000,65000,MongoDB validation & audit trails
+Benefits - Faster Collections,Improved AR Follow-up & Cashflow,0,24000,28000,32000,84000,Live overdue invoice tracking
+Benefits - Compliance Retention,Prevented Permit & Safety File Penalties,0,20000,22000,24000,66000,Automated expiry & renewal alerts
+Total Benefits,,0,90000,104000,117000,311000,
+,,,,,,,
+Net Cash Flow (Benefits - Costs),,-36000,79000,93500,106500,243000,
+Cumulative Cash Flow,,-36000,43000,136500,243000,,Payback Period: ~5.5 Months | ROI: 357%

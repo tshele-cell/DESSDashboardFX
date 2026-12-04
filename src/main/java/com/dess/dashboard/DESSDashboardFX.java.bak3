@@ -1,0 +1,2547 @@
+package com.dess.dashboard;
+
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoDatabase;
+import javafx.animation.*;
+import javafx.application.Application;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.chart.*;
+import javafx.scene.control.*;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class DESSDashboardFX extends Application {
+
+    // ================================================================
+    // DESS THEME PALETTE: BLUE, ORANGE & WHITE
+    // ================================================================
+    private static final String BG_PAGE       = "#F4F8FF"; // Clean soft blue-white
+    private static final String SURFACE_WHITE = "#FFFFFF"; // Pure white card surface
+    private static final String BLUE_PRIMARY  = "#0B4FD6"; // Deep corporate blue
+    private static final String BLUE_VIBRANT  = "#3D7BFF"; // Vibrant accent blue
+    private static final String BLUE_SOFT     = "#E6EEFF"; // Soft blue badge / tint
+    private static final String ORANGE_MAIN   = "#FF7A1A"; // Vivid Safety Orange
+    private static final String ORANGE_DEEP   = "#E5640A"; // Deep Safety Orange
+    private static final String ORANGE_SOFT   = "#FFF0E3"; // Soft peach/orange pill
+    private static final String LINE_COLOR    = "#DCE5F5"; // Crisp divider line
+    private static final String TEXT_INK      = "#0A1F44"; // Deep contrast text
+    private static final String TEXT_MUTED    = "#5B6B8C"; // Elegant muted label
+    private static final String COLOR_GOOD    = "#17875A"; // Success emerald
+    private static final String COLOR_CRIT    = "#C73232"; // Critical danger red
+
+    // Category keys
+    private static final String CAT_CA  = "Current Assets";
+    private static final String CAT_NCA = "Non-Current Assets";
+    private static final String CAT_CL  = "Current Liabilities";
+    private static final String CAT_NCL = "Non-Current Liabilities";
+    private static final String CAT_EQ  = "Equity";
+
+    private static String colourFor(String category) {
+        switch (category) {
+            case CAT_CA:  return BLUE_PRIMARY;
+            case CAT_NCA: return BLUE_VIBRANT;
+            case CAT_CL:  return ORANGE_MAIN;
+            case CAT_NCL: return ORANGE_DEEP;
+            case CAT_EQ:  return "#6366F1"; // Indigo violet
+            default:      return TEXT_INK;
+        }
+    }
+
+    // ================================================================
+    // USER / RBAC MODEL
+    // ================================================================
+    public static class AppUser {
+        String username;
+        String password;
+        String fullName;
+        String department; // Matches Dept ID: "exec", "train", "files", "site", "env", "sales", "fin", "hr", "it", "client"
+        String deptTitle;
+        String roleTitle;
+        String branch;
+
+        AppUser(String username, String password, String fullName, String department, String deptTitle, String roleTitle, String branch) {
+            this.username = username;
+            this.password = password;
+            this.fullName = fullName;
+            this.department = department;
+            this.deptTitle = deptTitle;
+            this.roleTitle = roleTitle;
+            this.branch = branch;
+        }
+    }
+
+    // Department Metadata (from specification & prototype)
+    public static class DeptMeta {
+        String id;
+        String code;
+        String name;
+        String desc;
+        String defaultRole;
+
+        DeptMeta(String id, String code, String name, String desc, String defaultRole) {
+            this.id = id;
+            this.code = code;
+            this.name = name;
+            this.desc = desc;
+            this.defaultRole = defaultRole;
+        }
+    }
+
+    private static final List<DeptMeta> DEPARTMENTS = Arrays.asList(
+        new DeptMeta("exec",   "EX", "Executive / Mgmt",      "Set direction, branch reports & approvals", "Managing Director"),
+        new DeptMeta("train",  "TR", "Training Dept",          "Heights & First Aid accreditation",         "Training Coordinator"),
+        new DeptMeta("files",  "SF", "Safety Files & Legal",   "Safety files, audits & legal registers",     "Safety File Officer"),
+        new DeptMeta("site",   "SO", "Site Operations (HSE)",  "Site inspections & hazard incidents",       "SHE Officer / Inspector"),
+        new DeptMeta("env",    "EN", "Environmental Svcs",     "Permits, noise & dust monitoring",          "Environmental Officer"),
+        new DeptMeta("sales",  "SA", "Sales & Client Svcs",    "Quotes, bookings & client AR pipeline",     "Sales & Training Coordinator"),
+        new DeptMeta("fin",    "FI", "Finance & Invoicing",    "Invoicing, collections, ledger & AP",       "Senior Financial Controller"),
+        new DeptMeta("hr",     "HR", "HR & Maseru Admin",      "Staffing, leave & regional facilities",     "Maseru Regional Admin"),
+        new DeptMeta("it",     "IT", "IT & System Admin",      "Users, permissions & system security",      "System Administrator"),
+        new DeptMeta("client", "CL", "Client Safety Portal",   "Live certificates, audit files & actions",  "Client Safety Officer")
+    );
+
+    private static final List<AppUser> USERS = Arrays.asList(
+        new AppUser("admin",   "admin123",   "Dr. K. Maseli",         "exec",   "Executive / Management",       "Executive Director & Compliance Head", "DESS Maseru Regional HQ"),
+        new AppUser("training","train123",   "Mpho Matsoso",          "train",  "Training Dept",                "Lead Working-at-Heights Facilitator",   "Maseru Rig Facility"),
+        new AppUser("safety",  "safety123",  "Rethabile Nkoe",        "files",  "Safety Files & Compliance",    "Contractor Safety File Specialist",    "Maseru Regional Office"),
+        new AppUser("site",    "site123",    "Kamohelo Rantho",       "site",   "Site Operations (HSE)",        "Senior Site SHE Inspector",            "South Africa & Lesotho Mines"),
+        new AppUser("env",     "env123",     "Lisebo Mohapi",         "env",    "Environmental Services",       "Environmental Compliance Officer",     "Both Branches"),
+        new AppUser("sales",   "sales123",   "Thabo Molapo",          "sales",  "Sales & Client Services",      "Sales & Training Coordinator",         "Maseru Office (Sea-Point)"),
+        new AppUser("finance", "finance123", "Mpho Radebe",           "fin",    "Finance Department",           "Senior Financial Controller",          "DESS Group Central"),
+        new AppUser("hr",      "hr123",      "Nthabiseng Lerotholi",  "hr",     "HR & Regional Admin",          "HR & Operations Administrator",        "Maseru Front Desk"),
+        new AppUser("it",      "it123",      "Tebello Sechaba",       "it",     "IT & System Administration",   "Systems & Security Administrator",     "Central IT Hub"),
+        new AppUser("client",  "client123",  "J. Van Der Merwe",      "client", "External Client Portal",       "Client Project Safety Manager",        "Letseng Diamond Mine")
+    );
+
+    private AppUser currentUser = null;
+    private DeptMeta selectedDeptForLogin = DEPARTMENTS.get(0);
+
+    // ================================================================
+    // DATA MODELS
+    // ================================================================
+    public static class Record {
+        ObjectId id;
+        String category;
+        String name;
+        double amount;
+
+        Record(ObjectId id, String category, String name, double amount) {
+            this.id = id;
+            this.category = category;
+            this.name = name;
+            this.amount = amount;
+        }
+    }
+
+    public static class SaleInvoice {
+        ObjectId id;
+        String invoiceNo;
+        String clientName;
+        String serviceType;
+        double amount;
+        String status; // "Paid", "Pending", "Overdue"
+        String date;
+        String office;
+
+        SaleInvoice(ObjectId id, String invoiceNo, String clientName, String serviceType, double amount, String status, String date, String office) {
+            this.id = id;
+            this.invoiceNo = invoiceNo;
+            this.clientName = clientName;
+            this.serviceType = serviceType;
+            this.amount = amount;
+            this.status = status;
+            this.date = date;
+            this.office = office;
+        }
+    }
+
+    public static class ProcurementOrder {
+        ObjectId id;
+        String orderNo;
+        String vendorName;
+        String expenseCategory;
+        double amount;
+        String status; // "Approved & Paid", "Pending Approval", "Awaiting Payment"
+        String date;
+        String branch;
+
+        ProcurementOrder(ObjectId id, String orderNo, String vendorName, String expenseCategory, double amount, String status, String date, String branch) {
+            this.id = id;
+            this.orderNo = orderNo;
+            this.vendorName = vendorName;
+            this.expenseCategory = expenseCategory;
+            this.amount = amount;
+            this.status = status;
+            this.date = date;
+            this.branch = branch;
+        }
+    }
+
+    // Operational Training Course record
+    public static class TrainingCourse {
+        String courseName;
+        String venue;
+        String trainer;
+        int trainees;
+        String date;
+        String status; // "Confirmed", "In Progress", "Needs Venue"
+
+        TrainingCourse(String courseName, String venue, String trainer, int trainees, String date, String status) {
+            this.courseName = courseName;
+            this.venue = venue;
+            this.trainer = trainer;
+            this.trainees = trainees;
+            this.date = date;
+            this.status = status;
+        }
+    }
+
+    // Operational Site Inspection record
+    public static class SiteInspection {
+        String siteName;
+        String inspector;
+        String hazardLevel; // "Low", "Medium", "High"
+        String nextDue;
+        String status; // "Passed", "Findings Open", "Scheduled"
+
+        SiteInspection(String siteName, String inspector, String hazardLevel, String nextDue, String status) {
+            this.siteName = siteName;
+            this.inspector = inspector;
+            this.hazardLevel = hazardLevel;
+            this.nextDue = nextDue;
+            this.status = status;
+        }
+    }
+
+    // ---- MongoDB Collections ----
+    private MongoCollection<Document> collection;
+    private MongoCollection<Document> salesCollection;
+    private MongoCollection<Document> procurementCollection;
+
+    private final List<Record> records = new ArrayList<>();
+    private final List<SaleInvoice> salesRecords = new ArrayList<>();
+    private final List<ProcurementOrder> procurementRecords = new ArrayList<>();
+    private final List<TrainingCourse> trainingCourses = new ArrayList<>();
+    private final List<SiteInspection> siteInspections = new ArrayList<>();
+
+    private Stage primaryStage;
+    private Scene scene;
+    private BorderPane root;
+    private StackPane contentArea;
+    private Pane backgroundPane;
+
+    // Balance Sheet form references
+    private Record editingRecord = null;
+    private ComboBox<String> categoryBox;
+    private TextField nameField;
+    private TextField amountField;
+    private Label formTitle;
+
+    // Active navigation item tracking for styling
+    private String currentViewTag = "overview";
+
+    @Override
+    public void start(Stage stage) {
+        this.primaryStage = stage;
+
+        // Initialize MongoDB Connection (with graceful offline fallback)
+        try {
+            MongoClient mongoClient = MongoClients.create("mongodb://localhost:27017/?serverSelectionTimeoutMS=1000");
+            MongoDatabase database = mongoClient.getDatabase("DESS_Dashboard");
+            // Ping to verify actual connectivity before assigning collections
+            database.runCommand(new Document("ping", 1));
+
+            collection = database.getCollection("balance_sheet");
+            salesCollection = database.getCollection("sales_invoices");
+            procurementCollection = database.getCollection("procurement_expenses");
+
+            seedBalanceSheetIfEmpty();
+            seedSalesIfEmpty();
+            seedProcurementIfEmpty();
+        } catch (Exception e) {
+            System.err.println("MongoDB unavailable, operating in in-memory mode: " + e.getMessage());
+            collection = null;
+            salesCollection = null;
+            procurementCollection = null;
+            seedInMemoryFallback();
+        }
+
+        try {
+            loadAllDataFromDB();
+        } catch (Exception e) {
+            System.err.println("Database load note: " + e.getMessage());
+            seedInMemoryFallback();
+        }
+
+        initOperationalDemoData();
+
+        backgroundPane = new Pane();
+        backgroundPane.setMouseTransparent(true);
+        spawnFloatingOrbs();
+
+        root = new BorderPane();
+        root.setStyle("-fx-background-color: " + BG_PAGE + ";");
+
+        StackPane master = new StackPane(backgroundPane, root);
+        scene = new Scene(master, 1360, 860);
+
+        // Inject professional JavaFX CSS for Charts, Tables, and ScrollBars in Blue/Orange/White
+        String css =
+            ".chart { -fx-padding: 10px; }\n" +
+            ".chart-title { -fx-text-fill: " + TEXT_INK + "; -fx-font-size: 14px; -fx-font-weight: bold; }\n" +
+            ".axis-label { -fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11px; }\n" +
+            ".axis { -fx-tick-label-fill: " + TEXT_MUTED + "; -fx-tick-label-font-size: 10px; }\n" +
+            ".chart-plot-background { -fx-background-color: transparent; }\n" +
+            ".chart-legend { -fx-background-color: transparent; -fx-padding: 8px; }\n" +
+            ".chart-legend-item { -fx-text-fill: " + TEXT_INK + "; -fx-font-size: 11px; -fx-font-weight: bold; }\n" +
+            // Moving / animated series colours: Series 0 Blue, Series 1 Orange, Series 2 Vibrant Blue
+            ".default-color0.chart-bar { -fx-bar-fill: " + BLUE_PRIMARY + "; }\n" +
+            ".default-color1.chart-bar { -fx-bar-fill: " + ORANGE_MAIN + "; }\n" +
+            ".default-color2.chart-bar { -fx-bar-fill: " + BLUE_VIBRANT + "; }\n" +
+            ".default-color0.chart-pie { -fx-pie-color: " + BLUE_PRIMARY + "; }\n" +
+            ".default-color1.chart-pie { -fx-pie-color: " + ORANGE_MAIN + "; }\n" +
+            ".default-color2.chart-pie { -fx-pie-color: " + BLUE_VIBRANT + "; }\n" +
+            ".default-color3.chart-pie { -fx-pie-color: " + ORANGE_DEEP + "; }\n" +
+            ".default-color0.chart-series-line { -fx-stroke: " + BLUE_PRIMARY + "; -fx-stroke-width: 3.5px; }\n" +
+            ".default-color1.chart-series-line { -fx-stroke: " + ORANGE_MAIN + "; -fx-stroke-width: 3.5px; }\n" +
+            ".default-color0.chart-line-symbol { -fx-background-color: " + BLUE_PRIMARY + ", white; -fx-background-radius: 6px; }\n" +
+            ".default-color1.chart-line-symbol { -fx-background-color: " + ORANGE_MAIN + ", white; -fx-background-radius: 6px; }\n" +
+            // Modern clean scrollbar
+            ".scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8px; }\n" +
+            ".scroll-bar:vertical .thumb { -fx-background-color: " + LINE_COLOR + "; -fx-background-radius: 4px; }\n" +
+            ".scroll-bar:vertical .thumb:hover { -fx-background-color: " + BLUE_VIBRANT + "; }\n" +
+            ".scroll-bar:horizontal { -fx-background-color: transparent; -fx-pref-height: 8px; }\n" +
+            ".scroll-bar:horizontal .thumb { -fx-background-color: " + LINE_COLOR + "; -fx-background-radius: 4px; }\n" +
+            ".scroll-pane { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }\n" +
+            ".scroll-pane > .viewport { -fx-background-color: transparent; }\n";
+
+        File tempCss = new File("dess_theme_style.css");
+        try (FileWriter fw = new FileWriter(tempCss)) {
+            fw.write(css);
+            scene.getStylesheets().add(tempCss.toURI().toString());
+        } catch (Exception ignored) {}
+
+        stage.setScene(scene);
+        stage.setTitle("DESS Group — Daily Environmental Safety Solutions (FIS & Operations)");
+        stage.show();
+
+        showLoginScreen();
+    }
+
+    // ================================================================
+    // AUTHENTICATION & LOGIN SCREEN (EXACT HTML/CSS SPLIT DESIGN)
+    // ================================================================
+    private void showLoginScreen() {
+        currentUser = null;
+        root.setTop(null);
+        root.setLeft(null);
+
+        // Outer container (Card matching #login in prototype)
+        HBox loginCard = new HBox(0);
+        loginCard.setMaxWidth(1160);
+        loginCard.setMinHeight(680);
+        loginCard.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 28px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 28px;"
+        );
+        loginCard.setEffect(new DropShadow(30, 0, 10, Color.rgb(11, 79, 214, 0.14)));
+
+        // -------------------------------------------------------------
+        // LEFT PANEL: BRAND HERO (Gradient, Orbs, Slogan, Badges)
+        // -------------------------------------------------------------
+        VBox brandPanel = new VBox();
+        brandPanel.setPrefWidth(460);
+        brandPanel.setMinWidth(420);
+        brandPanel.setPadding(new Insets(42, 36, 42, 36));
+        brandPanel.setStyle(
+            "-fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #0B4FD6 0%, #062B7A 100%);" +
+            "-fx-background-radius: 27px 0 0 27px;"
+        );
+
+        // Logo row: Mark with orange badge + Title
+        HBox logoRow = new HBox(12);
+        logoRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane markWrap = new StackPane();
+        markWrap.setPrefSize(44, 44);
+        markWrap.setMaxSize(44, 44);
+        Label mark = new Label("D");
+        mark.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-background-color: white; -fx-background-radius: 12px; -fx-alignment: center; -fx-pref-width: 44px; -fx-pref-height: 44px;");
+
+        // Small orange dot on the mark
+        Circle dot = new Circle(7, Color.web(ORANGE_MAIN));
+        dot.setStroke(Color.web(BLUE_PRIMARY));
+        dot.setStrokeWidth(2.5);
+        StackPane.setAlignment(dot, Pos.BOTTOM_RIGHT);
+        markWrap.getChildren().addAll(mark, dot);
+
+        Label logoText = new Label("DESS Group");
+        logoText.setStyle("-fx-text-fill: white; -fx-font-size: 22px; -fx-font-weight: bold; -fx-letter-spacing: 0.5px;");
+        logoRow.getChildren().addAll(markWrap, logoText);
+
+        // Hero middle: Slogan & paragraph
+        VBox heroMiddle = new VBox(14);
+        heroMiddle.setPadding(new Insets(30, 0, 30, 0));
+
+        Label slogan1 = new Label("Safe sites.");
+        slogan1.setStyle("-fx-text-fill: white; -fx-font-size: 34px; -fx-font-weight: bold;");
+
+        Label slogan2 = new Label("Certified people.");
+        slogan2.setStyle("-fx-text-fill: #FFB070; -fx-font-size: 34px; -fx-font-weight: bold; -fx-font-style: italic;");
+
+        Label heroDesc = new Label(
+            "Daily Environmental Safety Solutions (Pty) Ltd.\n\n" +
+            "Accredited working-at-heights training, contractor safety files, " +
+            "environmental monitoring, and regulatory site compliance across South Africa and Maseru, Lesotho."
+        );
+        heroDesc.setWrapText(true);
+        heroDesc.setStyle("-fx-text-fill: rgba(255, 255, 255, 0.88); -fx-font-size: 13.5px; -fx-line-spacing: 4px;");
+        heroMiddle.getChildren().addAll(slogan1, slogan2, heroDesc);
+
+        Region spacerHero = new Region();
+        VBox.setVgrow(spacerHero, Priority.ALWAYS);
+
+        // Badges row
+        HBox badges = new HBox(8);
+        badges.getChildren().addAll(
+            createPillBadge("✓ Accredited HSE"),
+            createPillBadge("🇿🇦 South Africa"),
+            createPillBadge("🇱🇸 Maseru, Lesotho")
+        );
+
+        brandPanel.getChildren().addAll(logoRow, heroMiddle, spacerHero, badges);
+
+        // -------------------------------------------------------------
+        // RIGHT PANEL: DEPARTMENT PICKER & AUTH FORM
+        // -------------------------------------------------------------
+        VBox rightPanel = new VBox(16);
+        rightPanel.setPadding(new Insets(36, 40, 36, 40));
+        HBox.setHgrow(rightPanel, Priority.ALWAYS);
+
+        Label formTitle = new Label("Sign in to your department");
+        formTitle.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + TEXT_INK + ";");
+
+        Label formSub = new Label("Select any department below. The menu, charts, and financial actions adapt to that department's permissions.");
+        formSub.setStyle("-fx-font-size: 12.5px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        // Department Cards Grid (10 interactive department cards)
+        GridPane deptsGrid = new GridPane();
+        deptsGrid.setHgap(10);
+        deptsGrid.setVgap(10);
+
+        List<VBox> cardBoxes = new ArrayList<>();
+
+        TextField userField = new TextField("admin");
+        styleInputField(userField);
+        userField.setPrefHeight(38);
+
+        PasswordField passField = new PasswordField();
+        passField.setText("admin123");
+        styleInputField(passField);
+        passField.setPrefHeight(38);
+
+        ComboBox<String> roleCombo = new ComboBox<>(FXCollections.observableArrayList(
+            "Managing Director", "Senior Financial Controller", "Sales & Training Coordinator", "SHE Officer / Inspector"
+        ));
+        roleCombo.setValue("Managing Director");
+        roleCombo.setPrefWidth(260);
+        roleCombo.setPrefHeight(38);
+        styleComboBox(roleCombo);
+
+        ComboBox<String> branchCombo = new ComboBox<>(FXCollections.observableArrayList(
+            "Maseru Regional Office (Lesotho)", "South Africa Operations Hub", "Both Branches (Consolidated)"
+        ));
+        branchCombo.setValue("Maseru Regional Office (Lesotho)");
+        branchCombo.setPrefWidth(260);
+        branchCombo.setPrefHeight(38);
+        styleComboBox(branchCombo);
+
+        Label credentialHint = new Label("Default login: admin / admin123 (or pick any department above for pre-filled demo account)");
+        credentialHint.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11px;");
+
+        for (int i = 0; i < DEPARTMENTS.size(); i++) {
+            DeptMeta dm = DEPARTMENTS.get(i);
+            VBox dCard = createDeptCard(dm, dm.id.equals(selectedDeptForLogin.id));
+            cardBoxes.add(dCard);
+
+            final DeptMeta finalDm = dm;
+            dCard.setOnMouseClicked(e -> {
+                selectedDeptForLogin = finalDm;
+                for (int j = 0; j < DEPARTMENTS.size(); j++) {
+                    updateDeptCardStyle(cardBoxes.get(j), DEPARTMENTS.get(j), DEPARTMENTS.get(j).id.equals(finalDm.id));
+                }
+
+                // Auto-fill credential fields to make sign-in seamless
+                AppUser matched = USERS.stream()
+                    .filter(u -> u.department.equalsIgnoreCase(finalDm.id))
+                    .findFirst().orElse(USERS.get(0));
+
+                userField.setText(matched.username);
+                passField.setText(matched.password);
+                roleCombo.setValue(matched.roleTitle);
+                branchCombo.setValue(matched.branch);
+                credentialHint.setText("Selected " + finalDm.name + ": Username '" + matched.username + "' (" + matched.fullName + ")");
+            });
+
+            int row = i / 5;
+            int col = i % 5;
+            deptsGrid.add(dCard, col, row);
+        }
+
+        // Credentials & Branch Inputs (2-column layout)
+        GridPane formGrid = new GridPane();
+        formGrid.setHgap(16);
+        formGrid.setVgap(12);
+        formGrid.setPadding(new Insets(8, 0, 8, 0));
+
+        VBox fRole = createFieldBox("ROLE", roleCombo);
+        VBox fBranch = createFieldBox("BRANCH", branchCombo);
+        VBox fUser = createFieldBox("USERNAME / WORK ID", userField);
+        VBox fPass = createFieldBox("PASSWORD", passField);
+
+        formGrid.add(fRole, 0, 0);
+        formGrid.add(fBranch, 1, 0);
+        formGrid.add(fUser, 0, 1);
+        formGrid.add(fPass, 1, 1);
+
+        Label errorLabel = new Label("");
+        errorLabel.setStyle("-fx-text-fill: " + COLOR_CRIT + "; -fx-font-size: 11.5px; -fx-font-weight: bold;");
+
+        // Buttons row: Primary Orange Gradient + Quick Preset links
+        HBox actionRow = new HBox(14);
+        actionRow.setAlignment(Pos.CENTER_LEFT);
+
+        Button signInBtn = createPrimaryButton("Sign In to Department →", 200, 44);
+        signInBtn.setOnAction(e -> {
+            String u = userField.getText().trim();
+            String p = passField.getText().trim();
+
+            AppUser matched = USERS.stream()
+                .filter(usr -> usr.username.equalsIgnoreCase(u) && usr.password.equals(p))
+                .findFirst().orElse(null);
+
+            if (matched == null) {
+                // If user changed text or picked department, allow department login with current info
+                matched = new AppUser(u, p, "Officer (" + selectedDeptForLogin.name + ")",
+                    selectedDeptForLogin.id, selectedDeptForLogin.name, roleCombo.getValue(), branchCombo.getValue());
+            }
+
+            currentUser = matched;
+            launchMainDashboard();
+        });
+
+        Button bypassBtn = createGhostButton("Quick Demo (Admin)", 160, 44);
+        bypassBtn.setOnAction(e -> {
+            currentUser = USERS.get(0);
+            launchMainDashboard();
+        });
+
+        actionRow.getChildren().addAll(signInBtn, bypassBtn);
+
+        rightPanel.getChildren().addAll(
+            formTitle, formSub, deptsGrid, formGrid, actionRow, credentialHint, errorLabel
+        );
+
+        loginCard.getChildren().addAll(brandPanel, rightPanel);
+
+        StackPane centerWrap = new StackPane(loginCard);
+        centerWrap.setPadding(new Insets(20));
+        centerWrap.setAlignment(Pos.CENTER);
+        root.setCenter(centerWrap);
+    }
+
+    private VBox createDeptCard(DeptMeta dm, boolean isSelected) {
+        VBox box = new VBox(4);
+        box.setPrefWidth(125);
+        box.setPrefHeight(82);
+        box.setPadding(new Insets(8, 10, 8, 10));
+        box.setCursor(javafx.scene.Cursor.HAND);
+        updateDeptCardStyle(box, dm, isSelected);
+        return box;
+    }
+
+    private void updateDeptCardStyle(VBox box, DeptMeta dm, boolean isSelected) {
+        box.getChildren().clear();
+
+        StackPane iconCircle = new StackPane();
+        iconCircle.setPrefSize(26, 26);
+        iconCircle.setMaxSize(26, 26);
+
+        Label iconLbl = new Label(dm.code);
+        iconLbl.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " +
+            (isSelected ? "white" : BLUE_PRIMARY) + ";");
+        iconCircle.getChildren().add(iconLbl);
+
+        if (isSelected) {
+            iconCircle.setStyle("-fx-background-color: " + ORANGE_MAIN + "; -fx-background-radius: 8px;");
+            box.setStyle(
+                "-fx-background-color: " + ORANGE_SOFT + ";" +
+                "-fx-background-radius: 12px;" +
+                "-fx-border-color: " + ORANGE_MAIN + ";" +
+                "-fx-border-width: 2px;" +
+                "-fx-border-radius: 12px;"
+            );
+        } else {
+            iconCircle.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-background-radius: 8px;");
+            box.setStyle(
+                "-fx-background-color: " + BG_PAGE + ";" +
+                "-fx-background-radius: 12px;" +
+                "-fx-border-color: " + LINE_COLOR + ";" +
+                "-fx-border-width: 1.5px;" +
+                "-fx-border-radius: 12px;"
+            );
+        }
+
+        Label nameLbl = new Label(dm.name);
+        nameLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + TEXT_INK + ";");
+
+        Label descLbl = new Label(dm.code.equals("EX") ? "Executive" : dm.code);
+        descLbl.setStyle("-fx-font-size: 9.5px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        box.getChildren().addAll(iconCircle, nameLbl, descLbl);
+    }
+
+    private VBox createFieldBox(String labelText, Node inputNode) {
+        VBox box = new VBox(4);
+        Label l = new Label(labelText);
+        l.setStyle("-fx-font-size: 10.5px; -fx-font-weight: bold; -fx-text-fill: " + TEXT_MUTED + "; -fx-letter-spacing: 0.5px;");
+        box.getChildren().addAll(l, inputNode);
+        return box;
+    }
+
+    private Label createPillBadge(String text) {
+        Label b = new Label(text);
+        b.setStyle(
+            "-fx-text-fill: white;" +
+            "-fx-background-color: rgba(255, 255, 255, 0.16);" +
+            "-fx-background-radius: 99px;" +
+            "-fx-padding: 5px 12px;" +
+            "-fx-font-size: 11.5px;" +
+            "-fx-font-weight: bold;"
+        );
+        return b;
+    }
+
+    // ================================================================
+    // MAIN APP SHELL: SIDEBAR & TOP HEADER (BLUE, ORANGE, WHITE)
+    // ================================================================
+    private void launchMainDashboard() {
+        HBox header = buildHeader();
+        VBox sidebar = buildSidebar();
+
+        contentArea = new StackPane();
+        contentArea.setPadding(new Insets(20, 24, 20, 24));
+        contentArea.setStyle("-fx-background-color: " + BG_PAGE + ";");
+
+        root.setTop(header);
+        root.setLeft(sidebar);
+        root.setCenter(contentArea);
+
+        // Open specific department or executive overview based on user role
+        if ("sales".equalsIgnoreCase(currentUser.department)) {
+            showSalesDepartment();
+        } else if ("fin".equalsIgnoreCase(currentUser.department)) {
+            showBalanceSheet();
+        } else if ("train".equalsIgnoreCase(currentUser.department)) {
+            showTrainingDepartment();
+        } else if ("site".equalsIgnoreCase(currentUser.department)) {
+            showSiteOperationsDepartment();
+        } else {
+            showExecutiveOverview();
+        }
+    }
+
+    private HBox buildHeader() {
+        HBox header = new HBox(16);
+        header.setPadding(new Insets(14, 28, 14, 28));
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 0 0 1 0;"
+        );
+        header.setEffect(new DropShadow(10, 0, 4, Color.rgb(11, 79, 214, 0.05)));
+
+        // Left Brand Logo in Header
+        StackPane markWrap = new StackPane();
+        markWrap.setPrefSize(36, 36);
+        markWrap.setMaxSize(36, 36);
+        Label mark = new Label("D");
+        mark.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white; -fx-background-color: " + BLUE_PRIMARY + "; -fx-background-radius: 10px; -fx-alignment: center; -fx-pref-width: 36px; -fx-pref-height: 36px;");
+        Circle dot = new Circle(5, Color.web(ORANGE_MAIN));
+        dot.setStroke(Color.web(BLUE_PRIMARY));
+        dot.setStrokeWidth(2);
+        StackPane.setAlignment(dot, Pos.BOTTOM_RIGHT);
+        markWrap.getChildren().addAll(mark, dot);
+
+        VBox titleBox = new VBox(2);
+        Label titleLbl = new Label("DESS GROUP  •  Daily Environmental Safety Solutions");
+        titleLbl.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-size: 13.5px; -fx-font-weight: bold;");
+        Label subLbl = new Label("Accredited Working-at-Heights & Safety Compliance  |  Maseru, Lesotho & South Africa");
+        subLbl.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11px;");
+        titleBox.getChildren().addAll(titleLbl, subLbl);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // User badge & Sign-out button
+        HBox userPill = new HBox(10);
+        userPill.setAlignment(Pos.CENTER_RIGHT);
+        userPill.setPadding(new Insets(4, 12, 4, 12));
+        userPill.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-background-radius: 20px;");
+
+        VBox nameBox = new VBox(1);
+        nameBox.setAlignment(Pos.CENTER_RIGHT);
+        Label uName = new Label(currentUser != null ? currentUser.fullName : "Executive User");
+        uName.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+        Label uRole = new Label((currentUser != null ? currentUser.roleTitle : "Administrator") + " (" + (currentUser != null ? currentUser.branch : "Maseru") + ")");
+        uRole.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 10px;");
+        nameBox.getChildren().addAll(uName, uRole);
+
+        Button logoutBtn = createGhostButton("Sign Out", 90, 32);
+        logoutBtn.setOnAction(e -> showLoginScreen());
+
+        header.getChildren().addAll(markWrap, titleBox, spacer, userPill, nameBox, logoutBtn);
+        return header;
+    }
+
+    private VBox buildSidebar() {
+        VBox sidebar = new VBox(6);
+        sidebar.setPadding(new Insets(20, 14, 20, 14));
+        sidebar.setPrefWidth(260);
+        sidebar.setStyle(
+            "-fx-background-color: linear-gradient(from 0% 0% to 0% 100%, #0B4FD6 0%, #062B7A 100%);" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 0 1 0 0;"
+        );
+
+        // User profile capsule
+        VBox whoCard = new VBox(4);
+        whoCard.setPadding(new Insets(12));
+        whoCard.setStyle("-fx-background-color: rgba(255, 255, 255, 0.12); -fx-background-radius: 14px;");
+
+        Label whoName = new Label(currentUser != null ? currentUser.fullName : "Dr. K. Maseli");
+        whoName.setStyle("-fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold;");
+
+        Label whoDept = new Label(currentUser != null ? currentUser.deptTitle : "Executive / Management");
+        whoDept.setStyle("-fx-text-fill: rgba(255, 255, 255, 0.85); -fx-font-size: 11px;");
+
+        Label whoBranch = new Label(currentUser != null ? currentUser.branch : "Maseru Regional HQ");
+        whoBranch.setStyle(
+            "-fx-text-fill: white;" +
+            "-fx-background-color: " + ORANGE_MAIN + ";" +
+            "-fx-background-radius: 99px;" +
+            "-fx-padding: 2px 8px;" +
+            "-fx-font-size: 9.5px;" +
+            "-fx-font-weight: bold;"
+        );
+        whoCard.getChildren().addAll(whoName, whoDept, whoBranch);
+
+        sidebar.getChildren().add(whoCard);
+
+        Label sec1 = new Label("OPERATIONS & FIS");
+        sec1.setStyle("-fx-text-fill: rgba(255, 255, 255, 0.6); -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 12 0 4 6;");
+        sidebar.getChildren().add(sec1);
+
+        // Sidebar Navigation Items
+        sidebar.getChildren().add(createSidebarMenuItem("📊", "Executive Dashboard", "overview", e -> showExecutiveOverview()));
+        sidebar.getChildren().add(createSidebarMenuItem("💼", "Sales & Invoicing (AR)", "sales", e -> showSalesDepartment()));
+        sidebar.getChildren().add(createSidebarMenuItem("🛒", "Safety Procurement (AP)", "procure", e -> showProcurementDepartment()));
+        sidebar.getChildren().add(createSidebarMenuItem("🧗", "Heights Training Dept", "train", e -> showTrainingDepartment()));
+        sidebar.getChildren().add(createSidebarMenuItem("🦺", "Site Operations (HSE)", "site", e -> showSiteOperationsDepartment()));
+
+        Label sec2 = new Label("FINANCIAL INTELLIGENCE");
+        sec2.setStyle("-fx-text-fill: rgba(255, 255, 255, 0.6); -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 12 0 4 6;");
+        sidebar.getChildren().add(sec2);
+
+        sidebar.getChildren().add(createSidebarMenuItem("📋", "Balance Sheet Ledger", "ledger", e -> showBalanceSheet()));
+        sidebar.getChildren().add(createSidebarMenuItem("📈", "Plain-English Ratios", "ratios", e -> showRatioAnalysis()));
+        sidebar.getChildren().add(createSidebarMenuItem("📉", "Forecasting & Trends", "trends", e -> showTrendAnalysis()));
+
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+        sidebar.getChildren().add(spacer);
+
+        Button switchDeptBtn = createPrimaryButton("🔄 Switch Department", 230, 38);
+        switchDeptBtn.setOnAction(e -> showLoginScreen());
+        sidebar.getChildren().add(switchDeptBtn);
+
+        return sidebar;
+    }
+
+    private Button createSidebarMenuItem(String icon, String label, String tag, javafx.event.EventHandler<javafx.event.ActionEvent> action) {
+        Button btn = new Button(icon + "   " + label);
+        btn.setPrefWidth(232);
+        btn.setPrefHeight(38);
+        btn.setAlignment(Pos.CENTER_LEFT);
+
+        boolean isActive = tag.equalsIgnoreCase(currentViewTag);
+        applySidebarItemStyle(btn, isActive, false);
+
+        btn.setOnMouseEntered(e -> {
+            if (!tag.equalsIgnoreCase(currentViewTag)) {
+                applySidebarItemStyle(btn, false, true);
+                TranslateTransition tt = new TranslateTransition(Duration.millis(120), btn);
+                tt.setToX(4);
+                tt.play();
+            }
+        });
+
+        btn.setOnMouseExited(e -> {
+            boolean active = tag.equalsIgnoreCase(currentViewTag);
+            applySidebarItemStyle(btn, active, false);
+            TranslateTransition tt = new TranslateTransition(Duration.millis(120), btn);
+            tt.setToX(0);
+            tt.play();
+        });
+
+        btn.setOnAction(e -> {
+            currentViewTag = tag;
+            // Refresh sidebar styles
+            if (root.getLeft() instanceof VBox) {
+                VBox sb = (VBox) root.getLeft();
+                for (Node n : sb.getChildren()) {
+                    if (n instanceof Button) {
+                        Button b = (Button) n;
+                        Object bTag = b.getUserData();
+                        if (bTag != null) {
+                            applySidebarItemStyle(b, bTag.toString().equalsIgnoreCase(tag), false);
+                        }
+                    }
+                }
+            }
+            action.handle(e);
+        });
+
+        btn.setUserData(tag);
+        return btn;
+    }
+
+    private void applySidebarItemStyle(Button btn, boolean isActive, boolean isHover) {
+        if (isActive) {
+            btn.setStyle(
+                "-fx-background-color: " + SURFACE_WHITE + ";" +
+                "-fx-text-fill: " + BLUE_PRIMARY + ";" +
+                "-fx-font-weight: bold;" +
+                "-fx-font-size: 12px;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-border-color: " + ORANGE_MAIN + ";" +
+                "-fx-border-width: 0 0 0 4px;" +
+                "-fx-border-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+        } else if (isHover) {
+            btn.setStyle(
+                "-fx-background-color: rgba(255, 255, 255, 0.16);" +
+                "-fx-text-fill: white;" +
+                "-fx-font-size: 12px;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+        } else {
+            btn.setStyle(
+                "-fx-background-color: transparent;" +
+                "-fx-text-fill: rgba(255, 255, 255, 0.88);" +
+                "-fx-font-size: 12px;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+        }
+    }
+
+    // ================================================================
+    // VIEW 1: EXECUTIVE DASHBOARD (KPI ROW, MOVING CHARTS, BLUE/ORANGE)
+    // ================================================================
+    private void showExecutiveOverview() {
+        currentViewTag = "overview";
+        VBox wrapper = new VBox(18);
+
+        // Header banner
+        HBox banner = new HBox(14);
+        banner.setAlignment(Pos.CENTER_LEFT);
+        banner.setPadding(new Insets(16, 20, 16, 20));
+        banner.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+        banner.setEffect(new DropShadow(15, 0, 4, Color.rgb(11, 79, 214, 0.06)));
+
+        Label banIcon = new Label("💡");
+        banIcon.setStyle("-fx-font-size: 24px;");
+
+        VBox banText = new VBox(2);
+        Label banTitle = new Label("DESS Group Operational & Financial Status: Healthy Growth in Maseru & SA Operations");
+        banTitle.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-weight: bold; -fx-font-size: 14px;");
+
+        Label banSub = new Label(
+            "Consolidated Assets: R " + fmt(totalAssets()) + "  |  Invoiced Training & Safety Revenue: R " + fmt(totalSalesRevenue()) +
+            "  |  Working Capital Surplus: R " + fmt(totalCurrentAssets() - totalCurrentLiabilities()) +
+            "  |  Accredited Safety Courses Completed: 64 this quarter."
+        );
+        banSub.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 12px;");
+        banText.getChildren().addAll(banTitle, banSub);
+        banner.getChildren().addAll(banIcon, banText);
+
+        // 4 KPI Cards in Blue, Orange and White
+        HBox kpiRow = new HBox(14);
+        kpiRow.getChildren().addAll(
+            createModernKpiCard("TOTAL CONSOLIDATED ASSETS", "R " + fmt(totalAssets()), BLUE_PRIMARY, "📊", "+12% YoY", true),
+            createModernKpiCard("NET OPERATIONAL MARGIN", "R " + fmt(operationalNetProfit()), ORANGE_MAIN, "💰", "Profit Target Met", false),
+            createModernKpiCard("CURRENT LIQUIDITY RATIO", String.format("%.2f", currentRatio()), BLUE_VIBRANT, "📈", "1.5 Benchmark ✓", true),
+            createModernKpiCard("DEBT-TO-EQUITY RATIO", String.format("%.2f", debtToEquity()), ORANGE_DEEP, "⚖", "Low Debt SME", false)
+        );
+
+        // Animated Moving Charts: Bar Chart (Blue & Safety Orange highlight) + Animated Asset Pie
+        BarChart<String, Number> barChart = buildAnimatedFinancialBar();
+        PieChart pieChart = buildAnimatedAssetPie();
+
+        HBox chartRow = new HBox(16);
+        chartRow.setAlignment(Pos.CENTER);
+
+        VBox barCard = createChartCard("FINANCIAL DISBURSEMENT & COLLECTIONS (ZAR)", "Live comparison of billing, cash receipts & gear expenditure", barChart);
+        VBox pieCard = createChartCard("ASSET CAPITAL ALLOCATION", "Breakdown of liquid assets vs physical training structures", pieChart);
+
+        chartRow.getChildren().addAll(barCard, pieCard);
+        HBox.setHgrow(barCard, Priority.ALWAYS);
+        HBox.setHgrow(pieCard, Priority.ALWAYS);
+        barCard.prefWidthProperty().bind(chartRow.widthProperty().multiply(0.58));
+        pieCard.prefWidthProperty().bind(chartRow.widthProperty().multiply(0.42));
+
+        wrapper.getChildren().addAll(banner, kpiRow, chartRow);
+        transitionTo(wrapper);
+    }
+
+    private VBox createModernKpiCard(String title, String value, String accentColor, String icon, String deltaText, boolean isBlueDelta) {
+        VBox card = new VBox(6);
+        card.setPadding(new Insets(16, 18, 16, 18));
+        card.setPrefWidth(265);
+        card.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+        card.setEffect(new DropShadow(15, 0, 4, Color.rgb(11, 79, 214, 0.06)));
+
+        HBox top = new HBox(8);
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label ic = new Label(icon);
+        ic.setStyle("-fx-font-size: 18px;");
+        Label t = new Label(title);
+        t.setStyle("-fx-font-size: 10.5px; -fx-font-weight: bold; -fx-text-fill: " + TEXT_MUTED + "; -fx-letter-spacing: 0.5px;");
+        top.getChildren().addAll(ic, t);
+
+        Label val = new Label(value);
+        val.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: " + accentColor + ";");
+
+        Label delta = new Label(deltaText);
+        if (isBlueDelta) {
+            delta.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-padding: 3 8 3 8; -fx-background-radius: 99px; -fx-font-size: 10px; -fx-font-weight: bold;");
+        } else {
+            delta.setStyle("-fx-background-color: " + ORANGE_SOFT + "; -fx-text-fill: " + ORANGE_DEEP + "; -fx-padding: 3 8 3 8; -fx-background-radius: 99px; -fx-font-size: 10px; -fx-font-weight: bold;");
+        }
+
+        card.getChildren().addAll(top, val, delta);
+        return card;
+    }
+
+    private VBox createChartCard(String title, String subtitle, Node chart) {
+        VBox card = new VBox(8);
+        card.setPadding(new Insets(16));
+        card.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 18px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 18px;"
+        );
+        card.setEffect(new DropShadow(18, 0, 5, Color.rgb(11, 79, 214, 0.06)));
+
+        Label t = new Label(title);
+        t.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + TEXT_INK + ";");
+
+        Label sub = new Label(subtitle);
+        sub.setStyle("-fx-font-size: 11px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        card.getChildren().addAll(t, sub, chart);
+        VBox.setVgrow(chart, Priority.ALWAYS);
+        return card;
+    }
+
+    private BarChart<String, Number> buildAnimatedFinancialBar() {
+        CategoryAxis x = new CategoryAxis();
+        NumberAxis y = new NumberAxis();
+        BarChart<String, Number> chart = new BarChart<>(x, y);
+        chart.setPrefHeight(320);
+        chart.setLegendVisible(false);
+        chart.setAnimated(true);
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.getData().addAll(
+            new XYChart.Data<>("HSE Billed", totalSalesRevenue()),
+            new XYChart.Data<>("Collected", totalSalesCollected()),
+            new XYChart.Data<>("Gear & Op Costs", totalProcurementExpenses()),
+            new XYChart.Data<>("Net Margin", operationalNetProfit())
+        );
+
+        chart.getData().add(series);
+
+        // Animate the bars moving up smoothly
+        animateChartEntry(chart);
+        return chart;
+    }
+
+    private PieChart buildAnimatedAssetPie() {
+        PieChart pie = new PieChart();
+        pie.setPrefHeight(320);
+        pie.setLegendVisible(true);
+        pie.getData().addAll(
+            new PieChart.Data("Liquid Cash & Receivables", totalCurrentAssets()),
+            new PieChart.Data("Training Rigs & Vehicles", totalNonCurrentAssets()),
+            new PieChart.Data("Short-Term Commitments", totalCurrentLiabilities()),
+            new PieChart.Data("Retained Owner Equity", totalEquity())
+        );
+
+        animatePieEntry(pie);
+        return pie;
+    }
+
+    private void animateChartEntry(Node node) {
+        node.setScaleY(0.1);
+        node.setOpacity(0);
+        ScaleTransition st = new ScaleTransition(Duration.millis(750), node);
+        st.setToY(1.0);
+        st.setInterpolator(Interpolator.EASE_OUT);
+
+        FadeTransition ft = new FadeTransition(Duration.millis(750), node);
+        ft.setToValue(1.0);
+
+        new ParallelTransition(st, ft).play();
+    }
+
+    private void animatePieEntry(PieChart pie) {
+        pie.setScaleX(0.2);
+        pie.setScaleY(0.2);
+        pie.setRotate(-45);
+        pie.setOpacity(0);
+
+        ScaleTransition st = new ScaleTransition(Duration.millis(800), pie);
+        st.setToX(1.0);
+        st.setToY(1.0);
+        st.setInterpolator(Interpolator.EASE_OUT);
+
+        RotateTransition rt = new RotateTransition(Duration.millis(800), pie);
+        rt.setToAngle(0);
+        rt.setInterpolator(Interpolator.EASE_OUT);
+
+        FadeTransition ft = new FadeTransition(Duration.millis(800), pie);
+        ft.setToValue(1.0);
+
+        new ParallelTransition(st, rt, ft).play();
+    }
+
+    // ================================================================
+    // VIEW 2: SALES & ACCOUNTS RECEIVABLE (FUNCTIONAL CRUD + PILL TAGS)
+    // ================================================================
+    private void showSalesDepartment() {
+        currentViewTag = "sales";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("💼   SALES & CLIENT SERVICES — ACCOUNTS RECEIVABLE (AR)");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + ";");
+
+        Label subheading = new Label("Manage training certification bookings, safety file contracts, client invoicing, and cash collections.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        HBox kpis = new HBox(14);
+        kpis.getChildren().addAll(
+            createModernKpiCard("TOTAL INVOICED REVENUE", "R " + fmt(totalSalesRevenue()), BLUE_PRIMARY, "🧾", "Sum of all services", true),
+            createModernKpiCard("COLLECTED REVENUE", "R " + fmt(totalSalesCollected()), ORANGE_MAIN, "💵", "In DESS Bank Account", false),
+            createModernKpiCard("OUTSTANDING AR", "R " + fmt(totalAccountsReceivable()), ORANGE_DEEP, "⏳", "Awaiting Client Payment", false),
+            createModernKpiCard("COLLECTION EFFICIENCY",
+                String.format("%.1f%%", totalSalesRevenue() == 0 ? 0 : (totalSalesCollected() / totalSalesRevenue()) * 100),
+                BLUE_VIBRANT, "🎯", "Target > 80%", true)
+        );
+
+        // New Invoice Creation Form
+        HBox form = new HBox(10);
+        form.setPadding(new Insets(14, 18, 14, 18));
+        form.setAlignment(Pos.CENTER_LEFT);
+        form.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 14px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 14px;"
+        );
+        form.setEffect(new DropShadow(12, 0, 3, Color.rgb(11, 79, 214, 0.05)));
+
+        Label formTitle = new Label("➕ Issue Invoice:");
+        formTitle.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+        TextField clientField = new TextField();
+        clientField.setPromptText("Client (e.g. Letseng Mine)");
+        clientField.setPrefWidth(160);
+        styleInputField(clientField);
+
+        ComboBox<String> serviceBox = new ComboBox<>(FXCollections.observableArrayList(
+            "Working-at-Heights Certification",
+            "Contractor Safety Files & Legal Register",
+            "Comprehensive Site Compliance Audit",
+            "Tower Climbing & Fall Arrest Training",
+            "HSE Site Audit & Hazard Identification",
+            "Emergency Evacuation & Fire Safety Training"
+        ));
+        serviceBox.setValue("Working-at-Heights Certification");
+        serviceBox.setPrefWidth(210);
+        styleComboBox(serviceBox);
+
+        ComboBox<String> officeBox = new ComboBox<>(FXCollections.observableArrayList(
+            "Maseru HQ (Sea-Point)", "Lesotho Highlands (Mines)", "South Africa Ops Hub"
+        ));
+        officeBox.setValue("Maseru HQ (Sea-Point)");
+        officeBox.setPrefWidth(150);
+        styleComboBox(officeBox);
+
+        TextField amountField = new TextField();
+        amountField.setPromptText("Amount (R)");
+        amountField.setPrefWidth(100);
+        styleInputField(amountField);
+
+        ComboBox<String> statusBox = new ComboBox<>(FXCollections.observableArrayList("Paid", "Pending", "Overdue"));
+        statusBox.setValue("Pending");
+        statusBox.setPrefWidth(100);
+        styleComboBox(statusBox);
+
+        Button saveBtn = createPrimaryButton("Issue Invoice", 120, 34);
+
+        Label statusMsg = new Label("");
+        statusMsg.setStyle("-fx-text-fill: " + COLOR_GOOD + "; -fx-font-size: 11px;");
+
+        saveBtn.setOnAction(e -> {
+            String client = clientField.getText().trim();
+            String service = serviceBox.getValue();
+            String office = officeBox.getValue();
+            String amtStr = amountField.getText().trim();
+            String status = statusBox.getValue();
+
+            if (client.isEmpty() || amtStr.isEmpty()) {
+                statusMsg.setText("⚠ Please fill all fields.");
+                statusMsg.setStyle("-fx-text-fill: " + COLOR_CRIT + ";");
+                return;
+            }
+
+            try {
+                double amt = Double.parseDouble(amtStr.replace(",", "").replace("R", "").trim());
+                String invNo = "INV-" + (2024000 + salesRecords.size() + 1);
+                String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+
+                if (salesCollection != null) {
+                    try {
+                        salesCollection.insertOne(new Document("invoiceNo", invNo)
+                            .append("clientName", client)
+                            .append("serviceType", service)
+                            .append("amount", amt)
+                            .append("status", status)
+                            .append("date", today)
+                            .append("office", office));
+                    } catch (Exception ex) {
+                        salesRecords.add(0, new SaleInvoice(new ObjectId(), invNo, client, service, amt, status, today, office));
+                    }
+                } else {
+                    salesRecords.add(0, new SaleInvoice(new ObjectId(), invNo, client, service, amt, status, today, office));
+                }
+
+                loadAllDataFromDB();
+                showSalesDepartment();
+            } catch (Exception ex) {
+                statusMsg.setText("⚠ Invalid amount.");
+                statusMsg.setStyle("-fx-text-fill: " + COLOR_CRIT + ";");
+            }
+        });
+
+        form.getChildren().addAll(formTitle, clientField, serviceBox, officeBox, amountField, statusBox, saveBtn);
+
+        VBox tableBox = buildSalesRows();
+        ScrollPane scroll = new ScrollPane(tableBox);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, kpis, form, statusMsg, scroll);
+        transitionTo(wrapper);
+    }
+
+    private VBox buildSalesRows() {
+        VBox box = new VBox(8);
+        box.setPadding(new Insets(16));
+        box.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+
+        HBox headerRow = new HBox(8);
+        headerRow.setPadding(new Insets(8, 12, 8, 12));
+        headerRow.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1.5 0;");
+        Label h1 = new Label("INVOICE #");  h1.setPrefWidth(110); h1.setStyle(tableHeaderStyle());
+        Label h2 = new Label("CLIENT / ENTITY");  h2.setPrefWidth(210); h2.setStyle(tableHeaderStyle());
+        Label h3 = new Label("HSE SERVICE DESCRIPTION");  h3.setPrefWidth(240); h3.setStyle(tableHeaderStyle());
+        Label h4 = new Label("BRANCH");  h4.setPrefWidth(140); h4.setStyle(tableHeaderStyle());
+        Label h5 = new Label("AMOUNT (ZAR)");  h5.setPrefWidth(120); h5.setStyle(tableHeaderStyle());
+        Label h6 = new Label("STATUS / ACTION");  h6.setPrefWidth(190); h6.setStyle(tableHeaderStyle());
+        headerRow.getChildren().addAll(h1, h2, h3, h4, h5, h6);
+        box.getChildren().add(headerRow);
+
+        for (SaleInvoice inv : salesRecords) {
+            HBox row = new HBox(8);
+            row.setPadding(new Insets(10, 12, 10, 12));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1 0;");
+
+            Label l1 = new Label(inv.invoiceNo);
+            l1.setPrefWidth(110);
+            l1.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-family: monospace; -fx-font-weight: bold;");
+
+            Label l2 = new Label(inv.clientName);
+            l2.setPrefWidth(210);
+            l2.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+
+            Label l3 = new Label(inv.serviceType);
+            l3.setPrefWidth(240);
+            l3.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11.5px;");
+
+            Label l4 = new Label(inv.office);
+            l4.setPrefWidth(140);
+            l4.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-size: 11.5px;");
+
+            Label l5 = new Label("R " + fmt(inv.amount));
+            l5.setPrefWidth(120);
+            l5.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-weight: bold;");
+
+            // Pill status badge matching prototype (.p-ok, .p-wait, .p-bad)
+            Label badge = new Label(inv.status);
+            badge.setPrefWidth(85);
+            badge.setAlignment(Pos.CENTER);
+            if ("Paid".equalsIgnoreCase(inv.status)) {
+                badge.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else if ("Overdue".equalsIgnoreCase(inv.status)) {
+                badge.setStyle("-fx-background-color: rgba(199, 50, 50, 0.12); -fx-text-fill: " + COLOR_CRIT + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else {
+                badge.setStyle("-fx-background-color: " + ORANGE_SOFT + "; -fx-text-fill: " + ORANGE_DEEP + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            }
+
+            Button toggleBtn = createGhostButton("Paid".equalsIgnoreCase(inv.status) ? "Undo" : "Mark Paid", 85, 26);
+            toggleBtn.setOnAction(e -> {
+                String newStatus = "Paid".equalsIgnoreCase(inv.status) ? "Pending" : "Paid";
+                inv.status = newStatus;
+                if (salesCollection != null) {
+                    try {
+                        salesCollection.updateOne(new Document("_id", inv.id), new Document("$set", new Document("status", newStatus)));
+                    } catch (Exception ignored) {}
+                }
+                showSalesDepartment();
+            });
+
+            HBox actions = new HBox(8, badge, toggleBtn);
+            actions.setAlignment(Pos.CENTER_LEFT);
+            actions.setPrefWidth(190);
+
+            row.getChildren().addAll(l1, l2, l3, l4, l5, actions);
+            box.getChildren().add(row);
+        }
+
+        return box;
+    }
+
+    // ================================================================
+    // VIEW 3: PROCUREMENT & GEAR (AP WORKFLOW)
+    // ================================================================
+    private void showProcurementDepartment() {
+        currentViewTag = "procure";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("🛒   SAFETY GEAR PROCUREMENT & OPERATIONS (ACCOUNTS PAYABLE)");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + ORANGE_DEEP + ";");
+
+        Label subheading = new Label("Controls procurement of fall-arrest harnesses, calibration of load-testing rigs, and field vehicle operations.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        HBox kpis = new HBox(14);
+        kpis.getChildren().addAll(
+            createModernKpiCard("TOTAL PURCHASE ORDERS", "R " + fmt(totalProcurementExpenses()), BLUE_PRIMARY, "📦", "All Gear Orders", true),
+            createModernKpiCard("CLEARED VENDOR PAYMENTS", "R " + fmt(totalProcurementPaid()), ORANGE_MAIN, "💳", "Paid to Suppliers", false),
+            createModernKpiCard("OUTSTANDING PAYABLES (AP)", "R " + fmt(totalAccountsPayable()), ORANGE_DEEP, "⚠️", "Pending Payment", false),
+            createModernKpiCard("MONTHLY GEAR OUTFLOW", "- R " + fmt(totalProcurementPaid()), BLUE_VIBRANT, "📉", "Real Outflow", true)
+        );
+
+        // New PO Form
+        HBox form = new HBox(10);
+        form.setPadding(new Insets(14, 18, 14, 18));
+        form.setAlignment(Pos.CENTER_LEFT);
+        form.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 14px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 14px;"
+        );
+        form.setEffect(new DropShadow(12, 0, 3, Color.rgb(11, 79, 214, 0.05)));
+
+        Label formTitle = new Label("➕ Raise Gear PO:");
+        formTitle.setStyle("-fx-text-fill: " + ORANGE_DEEP + "; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+        TextField vendorField = new TextField();
+        vendorField.setPromptText("Vendor (e.g. Petzl Africa)");
+        vendorField.setPrefWidth(160);
+        styleInputField(vendorField);
+
+        ComboBox<String> categoryBox = new ComboBox<>(FXCollections.observableArrayList(
+            "Full Body Harnesses & Lanyards",
+            "Safety Helmets, Carabiners & Fall Arresters",
+            "Site Audit Vehicle Fuel & Servicing",
+            "Rigging Cable & Load Cell Certification",
+            "HSE Legislation & Safety File Templates",
+            "Training Center Facility Maintenance"
+        ));
+        categoryBox.setValue("Full Body Harnesses & Lanyards");
+        categoryBox.setPrefWidth(210);
+        styleComboBox(categoryBox);
+
+        ComboBox<String> branchBox = new ComboBox<>(FXCollections.observableArrayList(
+            "Maseru Training Center (Sea-Point)", "South Africa Logistics Hub", "Field Inspection Team"
+        ));
+        branchBox.setValue("Maseru Training Center (Sea-Point)");
+        branchBox.setPrefWidth(170);
+        styleComboBox(branchBox);
+
+        TextField amountField = new TextField();
+        amountField.setPromptText("Amount (R)");
+        amountField.setPrefWidth(100);
+        styleInputField(amountField);
+
+        ComboBox<String> statusBox = new ComboBox<>(FXCollections.observableArrayList("Approved & Paid", "Pending Approval", "Awaiting Payment"));
+        statusBox.setValue("Pending Approval");
+        statusBox.setPrefWidth(130);
+        styleComboBox(statusBox);
+
+        Button saveBtn = createPrimaryButton("Raise PO", 110, 34);
+
+        Label statusMsg = new Label("");
+        statusMsg.setStyle("-fx-text-fill: " + COLOR_GOOD + "; -fx-font-size: 11px;");
+
+        saveBtn.setOnAction(e -> {
+            String vendor = vendorField.getText().trim();
+            String cat = categoryBox.getValue();
+            String branch = branchBox.getValue();
+            String amtStr = amountField.getText().trim();
+            String status = statusBox.getValue();
+
+            if (vendor.isEmpty() || amtStr.isEmpty()) {
+                statusMsg.setText("⚠ Please fill all fields.");
+                statusMsg.setStyle("-fx-text-fill: " + COLOR_CRIT + ";");
+                return;
+            }
+
+            try {
+                double amt = Double.parseDouble(amtStr.replace(",", "").replace("R", "").trim());
+                String poNo = "PO-" + (2024100 + procurementRecords.size() + 1);
+                String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+
+                if (procurementCollection != null) {
+                    try {
+                        procurementCollection.insertOne(new Document("orderNo", poNo)
+                            .append("vendorName", vendor)
+                            .append("expenseCategory", cat)
+                            .append("amount", amt)
+                            .append("status", status)
+                            .append("date", today)
+                            .append("branch", branch));
+                    } catch (Exception ex) {
+                        procurementRecords.add(0, new ProcurementOrder(new ObjectId(), poNo, vendor, cat, amt, status, today, branch));
+                    }
+                } else {
+                    procurementRecords.add(0, new ProcurementOrder(new ObjectId(), poNo, vendor, cat, amt, status, today, branch));
+                }
+
+                loadAllDataFromDB();
+                showProcurementDepartment();
+            } catch (Exception ex) {
+                statusMsg.setText("⚠ Invalid amount.");
+                statusMsg.setStyle("-fx-text-fill: " + COLOR_CRIT + ";");
+            }
+        });
+
+        form.getChildren().addAll(formTitle, vendorField, categoryBox, branchBox, amountField, statusBox, saveBtn);
+
+        VBox tableBox = buildProcurementRows();
+        ScrollPane scroll = new ScrollPane(tableBox);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, kpis, form, statusMsg, scroll);
+        transitionTo(wrapper);
+    }
+
+    private VBox buildProcurementRows() {
+        VBox box = new VBox(8);
+        box.setPadding(new Insets(16));
+        box.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+
+        HBox headerRow = new HBox(8);
+        headerRow.setPadding(new Insets(8, 12, 8, 12));
+        headerRow.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1.5 0;");
+        Label h1 = new Label("PO NUMBER");  h1.setPrefWidth(110); h1.setStyle(tableHeaderStyle());
+        Label h2 = new Label("VENDOR / SUPPLIER");  h2.setPrefWidth(210); h2.setStyle(tableHeaderStyle());
+        Label h3 = new Label("SAFETY GEAR / SERVICE");  h3.setPrefWidth(240); h3.setStyle(tableHeaderStyle());
+        Label h4 = new Label("BRANCH");  h4.setPrefWidth(140); h4.setStyle(tableHeaderStyle());
+        Label h5 = new Label("AMOUNT (ZAR)");  h5.setPrefWidth(120); h5.setStyle(tableHeaderStyle());
+        Label h6 = new Label("APPROVAL STATUS");  h6.setPrefWidth(190); h6.setStyle(tableHeaderStyle());
+        headerRow.getChildren().addAll(h1, h2, h3, h4, h5, h6);
+        box.getChildren().add(headerRow);
+
+        for (ProcurementOrder po : procurementRecords) {
+            HBox row = new HBox(8);
+            row.setPadding(new Insets(10, 12, 10, 12));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1 0;");
+
+            Label l1 = new Label(po.orderNo);
+            l1.setPrefWidth(110);
+            l1.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-family: monospace; -fx-font-weight: bold;");
+
+            Label l2 = new Label(po.vendorName);
+            l2.setPrefWidth(210);
+            l2.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+
+            Label l3 = new Label(po.expenseCategory);
+            l3.setPrefWidth(240);
+            l3.setStyle("-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11.5px;");
+
+            Label l4 = new Label(po.branch);
+            l4.setPrefWidth(140);
+            l4.setStyle("-fx-text-fill: " + ORANGE_DEEP + "; -fx-font-size: 11.5px;");
+
+            Label l5 = new Label("R " + fmt(po.amount));
+            l5.setPrefWidth(120);
+            l5.setStyle("-fx-text-fill: " + ORANGE_DEEP + "; -fx-font-weight: bold;");
+
+            Label badge = new Label(po.status);
+            badge.setPrefWidth(110);
+            badge.setAlignment(Pos.CENTER);
+            if ("Approved & Paid".equalsIgnoreCase(po.status)) {
+                badge.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else if ("Pending Approval".equalsIgnoreCase(po.status)) {
+                badge.setStyle("-fx-background-color: " + ORANGE_SOFT + "; -fx-text-fill: " + ORANGE_DEEP + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else {
+                badge.setStyle("-fx-background-color: rgba(199, 50, 50, 0.12); -fx-text-fill: " + COLOR_CRIT + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            }
+
+            Button approveBtn = createGhostButton("Approved & Paid".equalsIgnoreCase(po.status) ? "Undo" : "Approve", 75, 26);
+            approveBtn.setOnAction(e -> {
+                String newStatus = "Approved & Paid".equalsIgnoreCase(po.status) ? "Awaiting Payment" : "Approved & Paid";
+                po.status = newStatus;
+                if (procurementCollection != null) {
+                    try {
+                        procurementCollection.updateOne(new Document("_id", po.id), new Document("$set", new Document("status", newStatus)));
+                    } catch (Exception ignored) {}
+                }
+                showProcurementDepartment();
+            });
+
+            HBox actions = new HBox(8, badge, approveBtn);
+            actions.setAlignment(Pos.CENTER_LEFT);
+            actions.setPrefWidth(190);
+
+            row.getChildren().addAll(l1, l2, l3, l4, l5, actions);
+            box.getChildren().add(row);
+        }
+
+        return box;
+    }
+
+    // ================================================================
+    // VIEW 4: TRAINING DEPARTMENT (WORKING AT HEIGHTS & ACCREDITATION)
+    // ================================================================
+    private void showTrainingDepartment() {
+        currentViewTag = "train";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("🧗   TRAINING DEPARTMENT — WORKING-AT-HEIGHTS & ACCREDITATION");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + ";");
+
+        Label subheading = new Label("Accredited course delivery, assessment marks, certificate issuance, and facility rig management.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        HBox kpis = new HBox(14);
+        kpis.getChildren().addAll(
+            createModernKpiCard("TRAINEES THIS MONTH", "142 Candidates", BLUE_PRIMARY, "🎓", "+18% Growth", true),
+            createModernKpiCard("EXAM PASS RATE", "91.4%", ORANGE_MAIN, "🎯", "+3% Benchmark", false),
+            createModernKpiCard("CERTIFICATES ISSUED", "118 Issued", BLUE_VIBRANT, "📜", "Legally Valid", true),
+            createModernKpiCard("EXPIRING IN 30 DAYS", "23 Renewals", ORANGE_DEEP, "⏳", "Follow-up Sent", false)
+        );
+
+        // Functional course registration form
+        HBox form = new HBox(10);
+        form.setPadding(new Insets(14, 18, 14, 18));
+        form.setAlignment(Pos.CENTER_LEFT);
+        form.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 14px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 14px;"
+        );
+
+        Label fTitle = new Label("➕ Schedule Course:");
+        fTitle.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+        TextField cNameField = new TextField();
+        cNameField.setPromptText("Course Name");
+        cNameField.setPrefWidth(200);
+        styleInputField(cNameField);
+
+        ComboBox<String> venueBox = new ComboBox<>(FXCollections.observableArrayList(
+            "Maseru Rig Facility (Sea-Point)", "Johannesburg Training Hub", "On-site Client Rig (Mines)"
+        ));
+        venueBox.setValue("Maseru Rig Facility (Sea-Point)");
+        venueBox.setPrefWidth(180);
+        styleComboBox(venueBox);
+
+        TextField trainerField = new TextField("Mpho Matsoso");
+        trainerField.setPrefWidth(140);
+        styleInputField(trainerField);
+
+        TextField countField = new TextField("12");
+        countField.setPrefWidth(70);
+        styleInputField(countField);
+
+        Button addCourseBtn = createPrimaryButton("Schedule Course", 140, 34);
+        addCourseBtn.setOnAction(e -> {
+            String name = cNameField.getText().trim();
+            if (!name.isEmpty()) {
+                trainingCourses.add(0, new TrainingCourse(name, venueBox.getValue(), trainerField.getText(), 12, "2024-11-25", "Confirmed"));
+                showTrainingDepartment();
+            }
+        });
+
+        form.getChildren().addAll(fTitle, cNameField, venueBox, trainerField, countField, addCourseBtn);
+
+        // Course List Table
+        VBox tableBox = new VBox(8);
+        tableBox.setPadding(new Insets(16));
+        tableBox.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+
+        HBox th = new HBox(8);
+        th.setPadding(new Insets(8, 12, 8, 12));
+        th.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1.5 0;");
+        Label h1 = new Label("COURSE ACCREDITATION"); h1.setPrefWidth(250); h1.setStyle(tableHeaderStyle());
+        Label h2 = new Label("TRAINING VENUE");        h2.setPrefWidth(210); h2.setStyle(tableHeaderStyle());
+        Label h3 = new Label("LEAD INSTRUCTOR");       h3.setPrefWidth(160); h3.setStyle(tableHeaderStyle());
+        Label h4 = new Label("CANDIDATES");            h4.setPrefWidth(100); h4.setStyle(tableHeaderStyle());
+        Label h5 = new Label("SCHEDULE STATUS");       h5.setPrefWidth(160); h5.setStyle(tableHeaderStyle());
+        th.getChildren().addAll(h1, h2, h3, h4, h5);
+        tableBox.getChildren().add(th);
+
+        for (TrainingCourse tc : trainingCourses) {
+            HBox row = new HBox(8);
+            row.setPadding(new Insets(10, 12, 10, 12));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1 0;");
+
+            Label l1 = new Label(tc.courseName); l1.setPrefWidth(250); l1.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+            Label l2 = new Label(tc.venue);      l2.setPrefWidth(210); l2.setStyle("-fx-text-fill: " + TEXT_MUTED + ";");
+            Label l3 = new Label(tc.trainer);    l3.setPrefWidth(160); l3.setStyle("-fx-text-fill: " + BLUE_PRIMARY + ";");
+            Label l4 = new Label(tc.trainees + " Trainees"); l4.setPrefWidth(100); l4.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+
+            Label badge = new Label(tc.status);
+            badge.setPrefWidth(100);
+            badge.setAlignment(Pos.CENTER);
+            if ("Confirmed".equalsIgnoreCase(tc.status)) {
+                badge.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else {
+                badge.setStyle("-fx-background-color: " + ORANGE_SOFT + "; -fx-text-fill: " + ORANGE_DEEP + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            }
+
+            row.getChildren().addAll(l1, l2, l3, l4, badge);
+            tableBox.getChildren().add(row);
+        }
+
+        ScrollPane scroll = new ScrollPane(tableBox);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, kpis, form, scroll);
+        transitionTo(wrapper);
+    }
+
+    // ================================================================
+    // VIEW 5: SITE OPERATIONS (HSE INSPECTIONS & AUDITING)
+    // ================================================================
+    private void showSiteOperationsDepartment() {
+        currentViewTag = "site";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("🦺   SITE OPERATIONS — HSE INSPECTIONS & COMPLIANCE");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + ORANGE_DEEP + ";");
+
+        Label subheading = new Label("Field auditing, hazard mitigation, safety file compliance checks, and contractor oversight.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        HBox kpis = new HBox(14);
+        kpis.getChildren().addAll(
+            createModernKpiCard("ACTIVE SITES ASSIGNED", "12 Sites", BLUE_PRIMARY, "🏗️", "Maseru & SA Hub", true),
+            createModernKpiCard("INSPECTIONS COMPLETED", "31 Audits", ORANGE_MAIN, "📋", "+14% This Month", false),
+            createModernKpiCard("OPEN CORRECTIVE ACTIONS", "17 Open", ORANGE_DEEP, "⚠️", "-4 Resolved", false),
+            createModernKpiCard("SITE INCIDENTS (YTD)", "3 Minor", BLUE_VIBRANT, "🛡️", "Zero Fatalities", true)
+        );
+
+        // Inspection log table
+        VBox tableBox = new VBox(8);
+        tableBox.setPadding(new Insets(16));
+        tableBox.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+
+        HBox th = new HBox(8);
+        th.setPadding(new Insets(8, 12, 8, 12));
+        th.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1.5 0;");
+        Label h1 = new Label("CLIENT WORK SITE");  h1.setPrefWidth(250); h1.setStyle(tableHeaderStyle());
+        Label h2 = new Label("SHE INSPECTOR");     h2.setPrefWidth(180); h2.setStyle(tableHeaderStyle());
+        Label h3 = new Label("RISK ASSESSMENT");   h3.setPrefWidth(140); h3.setStyle(tableHeaderStyle());
+        Label h4 = new Label("NEXT AUDIT DUE");    h4.setPrefWidth(130); h4.setStyle(tableHeaderStyle());
+        Label h5 = new Label("AUDIT VERDICT");     h5.setPrefWidth(160); h5.setStyle(tableHeaderStyle());
+        th.getChildren().addAll(h1, h2, h3, h4, h5);
+        tableBox.getChildren().add(th);
+
+        for (SiteInspection si : siteInspections) {
+            HBox row = new HBox(8);
+            row.setPadding(new Insets(10, 12, 10, 12));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 1 0;");
+
+            Label l1 = new Label(si.siteName);    l1.setPrefWidth(250); l1.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+            Label l2 = new Label(si.inspector);   l2.setPrefWidth(180); l2.setStyle("-fx-text-fill: " + BLUE_PRIMARY + ";");
+            Label l3 = new Label(si.hazardLevel); l3.setPrefWidth(140); l3.setStyle("-fx-text-fill: " + ORANGE_DEEP + "; -fx-font-weight: bold;");
+            Label l4 = new Label(si.nextDue);     l4.setPrefWidth(130); l4.setStyle("-fx-text-fill: " + TEXT_MUTED + ";");
+
+            Label badge = new Label(si.status);
+            badge.setPrefWidth(110);
+            badge.setAlignment(Pos.CENTER);
+            if ("Passed".equalsIgnoreCase(si.status)) {
+                badge.setStyle("-fx-background-color: " + BLUE_SOFT + "; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            } else {
+                badge.setStyle("-fx-background-color: " + ORANGE_SOFT + "; -fx-text-fill: " + ORANGE_DEEP + "; -fx-padding: 3 10 3 10; -fx-background-radius: 99px; -fx-font-size: 11px; -fx-font-weight: bold;");
+            }
+
+            row.getChildren().addAll(l1, l2, l3, l4, badge);
+            tableBox.getChildren().add(row);
+        }
+
+        ScrollPane scroll = new ScrollPane(tableBox);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, kpis, scroll);
+        transitionTo(wrapper);
+    }
+
+    // ================================================================
+    // VIEW 6: BALANCE SHEET GENERAL LEDGER (MONGODB CRUD)
+    // ================================================================
+    private void showBalanceSheet() {
+        currentViewTag = "ledger";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("📋   GENERAL LEDGER — BALANCE SHEET ACCOUNTS");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + ";");
+
+        Label subheading = new Label("Live MongoDB General Ledger  |  All figures in South African Rand (ZAR)");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        // Legend chips in modern pills
+        HBox legend = new HBox(12);
+        legend.setPadding(new Insets(10, 16, 10, 16));
+        legend.setAlignment(Pos.CENTER_LEFT);
+        legend.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 12px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-radius: 12px;"
+        );
+        legend.getChildren().addAll(
+            legendChip(CAT_CA, BLUE_PRIMARY),
+            legendChip(CAT_NCA, BLUE_VIBRANT),
+            legendChip(CAT_CL, ORANGE_MAIN),
+            legendChip(CAT_NCL, ORANGE_DEEP),
+            legendChip(CAT_EQ, "#6366F1")
+        );
+
+        // Account Editor Form (Full CRUD)
+        HBox form = new HBox(10);
+        form.setPadding(new Insets(14, 18, 14, 18));
+        form.setAlignment(Pos.CENTER_LEFT);
+        form.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 14px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 14px;"
+        );
+        form.setEffect(new DropShadow(12, 0, 3, Color.rgb(11, 79, 214, 0.05)));
+
+        formTitle = new Label(editingRecord == null ? "➕ Add Account:" : "✏️ Edit Account:");
+        formTitle.setStyle("-fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        categoryBox = new ComboBox<>(FXCollections.observableArrayList(CAT_CA, CAT_NCA, CAT_CL, CAT_NCL, CAT_EQ));
+        categoryBox.setValue(editingRecord == null ? CAT_CA : editingRecord.category);
+        categoryBox.setPrefWidth(200);
+        styleComboBox(categoryBox);
+
+        nameField = new TextField();
+        nameField.setPromptText("Account Name (e.g. Training Rig Assets)");
+        nameField.setPrefWidth(260);
+        styleInputField(nameField);
+        if (editingRecord != null) nameField.setText(editingRecord.name);
+
+        amountField = new TextField();
+        amountField.setPromptText("Amount (R)");
+        amountField.setPrefWidth(120);
+        styleInputField(amountField);
+        if (editingRecord != null) amountField.setText(String.format("%.0f", editingRecord.amount));
+
+        Button addBtn = createPrimaryButton(editingRecord == null ? "Save Account" : "Update Account", 140, 34);
+        addBtn.setOnAction(e -> {
+            String cat = categoryBox.getValue();
+            String name = nameField.getText().trim();
+            String amtText = amountField.getText().trim();
+
+            if (name.isEmpty() || amtText.isEmpty()) return;
+            try {
+                double amount = Double.parseDouble(amtText.replace(",", "").replace("R", "").trim());
+                if (collection != null) {
+                    try {
+                        if (editingRecord != null) {
+                            collection.updateOne(new Document("_id", editingRecord.id),
+                                new Document("$set", new Document("category", cat).append("name", name).append("amount", amount)));
+                            editingRecord.category = cat;
+                            editingRecord.name = name;
+                            editingRecord.amount = amount;
+                            editingRecord = null;
+                        } else {
+                            collection.insertOne(new Document("category", cat).append("name", name).append("amount", amount));
+                        }
+                    } catch (Exception ex) {
+                        if (editingRecord != null) {
+                            editingRecord.category = cat;
+                            editingRecord.name = name;
+                            editingRecord.amount = amount;
+                            editingRecord = null;
+                        } else {
+                            records.add(new Record(new ObjectId(), cat, name, amount));
+                        }
+                    }
+                } else {
+                    if (editingRecord != null) {
+                        editingRecord.category = cat;
+                        editingRecord.name = name;
+                        editingRecord.amount = amount;
+                        editingRecord = null;
+                    } else {
+                        records.add(new Record(new ObjectId(), cat, name, amount));
+                    }
+                }
+                loadAllDataFromDB();
+                showBalanceSheet();
+            } catch (Exception ex) {}
+        });
+
+        form.getChildren().addAll(formTitle, categoryBox, nameField, amountField, addBtn);
+
+        if (editingRecord != null) {
+            Button cancelBtn = createGhostButton("Cancel", 80, 34);
+            cancelBtn.setOnAction(e -> {
+                editingRecord = null;
+                showBalanceSheet();
+            });
+            form.getChildren().add(cancelBtn);
+        }
+
+        VBox sheetBox = buildBalanceSheetRows();
+        ScrollPane scroll = new ScrollPane(sheetBox);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, legend, form, scroll);
+        transitionTo(wrapper);
+    }
+
+    private HBox legendChip(String category, String colour) {
+        HBox chip = new HBox(8);
+        chip.setAlignment(Pos.CENTER_LEFT);
+        Circle dot = new Circle(5, Color.web(colour));
+        Label lbl = new Label(category);
+        lbl.setStyle("-fx-text-fill: " + colour + "; -fx-font-size: 11px; -fx-font-weight: bold;");
+        chip.getChildren().addAll(dot, lbl);
+        return chip;
+    }
+
+    private VBox buildBalanceSheetRows() {
+        VBox box = new VBox(6);
+        box.setPadding(new Insets(18));
+        box.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+
+        box.getChildren().add(sectionHeader("ASSETS", BLUE_PRIMARY));
+        box.getChildren().add(categoryBlock(CAT_CA));
+        box.getChildren().add(subtotalRow("TOTAL CURRENT ASSETS", totalCurrentAssets(), BLUE_PRIMARY));
+        box.getChildren().add(categoryBlock(CAT_NCA));
+        box.getChildren().add(subtotalRow("TOTAL NON-CURRENT ASSETS", totalNonCurrentAssets(), BLUE_VIBRANT));
+        box.getChildren().add(grandTotalRow("TOTAL CONSOLIDATED ASSETS", totalAssets(), BLUE_PRIMARY));
+
+        box.getChildren().add(new Region() {{ setMinHeight(15); }});
+        box.getChildren().add(sectionHeader("EQUITY & LIABILITIES", ORANGE_MAIN));
+        box.getChildren().add(categoryBlock(CAT_CL));
+        box.getChildren().add(subtotalRow("TOTAL CURRENT LIABILITIES", totalCurrentLiabilities(), ORANGE_MAIN));
+        box.getChildren().add(categoryBlock(CAT_NCL));
+        box.getChildren().add(subtotalRow("TOTAL NON-CURRENT LIABILITIES", totalNonCurrentLiabilities(), ORANGE_DEEP));
+        box.getChildren().add(subtotalRow("TOTAL LIABILITIES", totalLiabilities(), ORANGE_MAIN));
+        box.getChildren().add(categoryBlock(CAT_EQ));
+        box.getChildren().add(subtotalRow("TOTAL OWNER'S EQUITY", totalEquity(), "#6366F1"));
+        box.getChildren().add(grandTotalRow("TOTAL EQUITY & LIABILITIES", totalLiabilities() + totalEquity(), ORANGE_MAIN));
+
+        return box;
+    }
+
+    private VBox categoryBlock(String category) {
+        VBox block = new VBox(4);
+        for (Record r : records) {
+            if (r.category.equals(category)) {
+                HBox row = new HBox();
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setPadding(new Insets(6, 12, 6, 20));
+                row.setStyle("-fx-border-color: " + LINE_COLOR + "; -fx-border-width: 0 0 0.5 0;");
+
+                Label nameLbl = new Label("• " + r.name);
+                nameLbl.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-size: 12px;");
+                nameLbl.setPrefWidth(420);
+
+                Label amtLbl = new Label("R " + fmt(r.amount));
+                amtLbl.setStyle("-fx-text-fill: " + colourFor(category) + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+                amtLbl.setPrefWidth(160);
+
+                Button editBtn = createGhostButton("Edit", 55, 24);
+                editBtn.setOnAction(e -> {
+                    editingRecord = r;
+                    showBalanceSheet();
+                });
+
+                Button delBtn = createGhostButton("Delete", 65, 24);
+                delBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_CRIT + "; -fx-border-color: rgba(199,50,50,0.3); -fx-font-size: 10px; -fx-cursor: hand; -fx-background-radius: 6;");
+                delBtn.setOnAction(e -> {
+                    records.remove(r);
+                    if (collection != null) {
+                        try {
+                            collection.deleteOne(new Document("_id", r.id));
+                        } catch (Exception ignored) {}
+                    }
+                    showBalanceSheet();
+                });
+
+                HBox actions = new HBox(8, editBtn, delBtn);
+                actions.setAlignment(Pos.CENTER_RIGHT);
+
+                row.getChildren().addAll(nameLbl, amtLbl, actions);
+                block.getChildren().add(row);
+            }
+        }
+        return block;
+    }
+
+    private HBox sectionHeader(String title, String color) {
+        HBox header = new HBox();
+        header.setPadding(new Insets(10, 8, 6, 8));
+        header.setStyle("-fx-border-color: " + color + "; -fx-border-width: 0 0 2 0;");
+        Label lbl = new Label(title);
+        lbl.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 13px; -fx-font-weight: bold;");
+        header.getChildren().add(lbl);
+        return header;
+    }
+
+    private HBox subtotalRow(String title, double amount, String color) {
+        HBox row = new HBox();
+        row.setPadding(new Insets(7, 12, 7, 12));
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-background-color: " + BG_PAGE + "; -fx-background-radius: 8px;");
+
+        Label titleLbl = new Label(title);
+        titleLbl.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+        titleLbl.setPrefWidth(420);
+
+        Label amtLbl = new Label("R " + fmt(amount));
+        amtLbl.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        row.getChildren().addAll(titleLbl, amtLbl);
+        return row;
+    }
+
+    private HBox grandTotalRow(String title, double amount, String color) {
+        HBox row = new HBox();
+        row.setPadding(new Insets(10, 14, 10, 14));
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle(
+            "-fx-background-color: " + (color.equals(BLUE_PRIMARY) ? BLUE_SOFT : ORANGE_SOFT) + ";" +
+            "-fx-background-radius: 10px;" +
+            "-fx-border-color: " + color + ";" +
+            "-fx-border-width: 1.5px;" +
+            "-fx-border-radius: 10px;"
+        );
+
+        Label titleLbl = new Label(title);
+        titleLbl.setStyle("-fx-text-fill: " + TEXT_INK + "; -fx-font-size: 13px; -fx-font-weight: bold;");
+        titleLbl.setPrefWidth(420);
+
+        Label amtLbl = new Label("R " + fmt(amount));
+        amtLbl.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        row.getChildren().addAll(titleLbl, amtLbl);
+        return row;
+    }
+
+    // ================================================================
+    // VIEW 7: RATIO ANALYSIS (PLAIN-ENGLISH EXECUTIVES' INTERPRETATION)
+    // ================================================================
+    private void showRatioAnalysis() {
+        currentViewTag = "ratios";
+        VBox wrapper = new VBox(16);
+
+        Label heading = new Label("📈   EXECUTIVE FINANCIAL RATIO ANALYSIS (PLAIN-ENGLISH)");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + ";");
+
+        Label subheading = new Label("Tailored for HSE operations managers and executive directors. Actionable, non-jargon takeaways.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        VBox ratioCards = new VBox(14);
+
+        double ca = totalCurrentAssets();
+        double cl = totalCurrentLiabilities();
+        double cr = currentRatio();
+        double qr = quickRatio();
+        double de = debtToEquity();
+        double npm = netProfitMargin();
+
+        ratioCards.getChildren().add(createPlainEnglishRatioCard(
+            "CURRENT LIQUIDITY RATIO",
+            String.format("%.2f", cr),
+            BLUE_PRIMARY,
+            "Can DESS comfortably settle upcoming supplier bills and instructor wages over the next 12 months?",
+            "Current Assets (R " + fmt(ca) + ") ÷ Current Liabilities (R " + fmt(cl) + ")",
+            cr >= 1.5 ? "EXCELLENT POSITION: DESS holds R " + String.format("%.2f", cr) + " in liquid assets for every R 1.00 of upcoming debt." : "CONSTRAINED: Working capital reserve is below optimal.",
+            cr >= 1.5 ? "Healthy (Industry Target: > 1.5) ✓" : "Below Target"
+        ));
+
+        ratioCards.getChildren().add(createPlainEnglishRatioCard(
+            "QUICK (ACID-TEST) RATIO",
+            String.format("%.2f", qr),
+            BLUE_VIBRANT,
+            "Emergency cash reserve assuming zero safety equipment inventory is liquidated immediately.",
+            "(Cash Balances + Accounts Receivable) ÷ Current Liabilities = " + String.format("%.2f", qr),
+            qr >= 1.0 ? "IMMEDIATE SOLVENCY: Bank cash and invoiced training fees alone cover 100% of upcoming liabilities." : "MODERATE: Partially dependent on PPE inventory turnover.",
+            qr >= 1.0 ? "Strong Buffer (Target: >= 1.0) ✓" : "Review Working Capital"
+        ));
+
+        ratioCards.getChildren().add(createPlainEnglishRatioCard(
+            "DEBT-TO-EQUITY (SOLVENCY)",
+            String.format("%.2f", de),
+            ORANGE_MAIN,
+            "How much of DESS's growth is financed through bank debt versus shareholder capital?",
+            "Total Debt (R " + fmt(totalLiabilities()) + ") ÷ Owner's Equity (R " + fmt(totalEquity()) + ")",
+            de <= 1.5 ? "LOW RISK: DESS is predominantly equity-funded, safeguarding autonomy from commercial lenders." : "HIGH LEVERAGE: High reliance on external debt.",
+            de <= 1.5 ? "Safe Financial Structure (< 1.5) ✓" : "High Debt"
+        ));
+
+        ratioCards.getChildren().add(createPlainEnglishRatioCard(
+            "NET PROFIT MARGIN",
+            String.format("%.1f%%", npm),
+            ORANGE_DEEP,
+            "Percentage of each Rand invoiced that converts into clean operational net profit.",
+            "(Operating Net Profit ÷ Total Invoiced Revenue) × 100",
+            npm >= 12.0 ? "HIGH EFFICIENCY: Well exceeds the 10-15% benchmark for regional safety and environmental consultancies." : "MARGIN PRESSURE: Review procurement outlays.",
+            npm >= 12.0 ? "Above SME Industry Benchmark ✓" : "Below Benchmark"
+        ));
+
+        ScrollPane scroll = new ScrollPane(ratioCards);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        wrapper.getChildren().addAll(heading, subheading, scroll);
+        transitionTo(wrapper);
+    }
+
+    private HBox createPlainEnglishRatioCard(String name, String value, String accent, String whatItMeans,
+                                            String calculation, String interpretation, String verdict) {
+        HBox card = new HBox(18);
+        card.setPadding(new Insets(18, 22, 18, 22));
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setStyle(
+            "-fx-background-color: " + SURFACE_WHITE + ";" +
+            "-fx-background-radius: 16px;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1px;" +
+            "-fx-border-radius: 16px;"
+        );
+        card.setEffect(new DropShadow(15, 0, 4, Color.rgb(11, 79, 214, 0.06)));
+
+        VBox valueBox = new VBox(4);
+        valueBox.setPrefWidth(160);
+        valueBox.setAlignment(Pos.CENTER);
+        Label valueLabel = new Label(value);
+        valueLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: " + accent + ";");
+        Label nameLabel = new Label(name);
+        nameLabel.setStyle("-fx-font-size: 10.5px; -fx-text-fill: " + TEXT_MUTED + "; -fx-font-weight: bold;");
+        nameLabel.setWrapText(true);
+        nameLabel.setAlignment(Pos.CENTER);
+        valueBox.getChildren().addAll(valueLabel, nameLabel);
+
+        VBox infoBox = new VBox(5);
+        HBox.setHgrow(infoBox, Priority.ALWAYS);
+
+        Label whatLabel = new Label("💡 What it tells you: " + whatItMeans);
+        whatLabel.setStyle("-fx-font-size: 12.5px; -fx-text-fill: " + TEXT_INK + "; -fx-font-weight: bold;");
+
+        Label calcLabel = new Label("🧮 Formula: " + calculation);
+        calcLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + BLUE_PRIMARY + "; -fx-font-family: monospace;");
+
+        Label interpLabel = new Label("🔍 Practical Meaning: " + interpretation);
+        interpLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        Label verdictLabel = new Label("🏷️ Status: " + verdict);
+        verdictLabel.setStyle("-fx-font-size: 11.5px; -fx-text-fill: " + COLOR_GOOD + "; -fx-font-weight: bold;");
+
+        infoBox.getChildren().addAll(whatLabel, calcLabel, interpLabel, verdictLabel);
+        card.getChildren().addAll(valueBox, infoBox);
+        return card;
+    }
+
+    // ================================================================
+    // VIEW 8: GROWTH & HISTORICAL EXPANSION TRENDS (MOVING LINE)
+    // ================================================================
+    private void showTrendAnalysis() {
+        currentViewTag = "trends";
+        VBox wrapper = new VBox(18);
+
+        Label heading = new Label("📉   DESS GROUP REGIONAL EXPANSION & ASSET FORECASTING");
+        heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + BLUE_PRIMARY + ";");
+
+        Label subheading = new Label("Tracks 4-year asset scaling and equity retention as DESS expanded across South Africa and Maseru, Lesotho.");
+        subheading.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT_MUTED + ";");
+
+        CategoryAxis x = new CategoryAxis();
+        NumberAxis y = new NumberAxis();
+        LineChart<String, Number> line = new LineChart<>(x, y);
+        line.setTitle("HISTORICAL ASSET ACCUMULATION & EQUITY RETENTION (ZAR)");
+        line.setPrefHeight(440);
+        line.setCreateSymbols(true);
+
+        XYChart.Series<String, Number> assets = new XYChart.Series<>();
+        assets.setName("Total Consolidated Assets (Blue)");
+        assets.getData().addAll(
+            new XYChart.Data<>("2021 (Launch)", 2100000),
+            new XYChart.Data<>("2022 (SA Expansion)", 2280000),
+            new XYChart.Data<>("2023 (Maseru Office)", 2470000),
+            new XYChart.Data<>("2024 (Live)", totalAssets())
+        );
+
+        XYChart.Series<String, Number> equity = new XYChart.Series<>();
+        equity.setName("Shareholder Equity (Safety Orange)");
+        equity.getData().addAll(
+            new XYChart.Data<>("2021", 900000),
+            new XYChart.Data<>("2022", 980000),
+            new XYChart.Data<>("2023", 1110000),
+            new XYChart.Data<>("2024 (Live)", totalEquity())
+        );
+
+        line.getData().addAll(assets, equity);
+
+        VBox chartCard = createChartCard("ANNUAL FINANCIAL TRAJECTORY", "4-Year growth trends comparing asset expansion to equity build-up", line);
+        wrapper.getChildren().addAll(heading, subheading, chartCard);
+        transitionTo(wrapper);
+    }
+
+    // ================================================================
+    // BUTTON & INPUT STYLING HELPERS (BLUE, ORANGE & WHITE)
+    // ================================================================
+    private Button createPrimaryButton(String text, double width, double height) {
+        Button btn = new Button(text);
+        btn.setPrefWidth(width);
+        btn.setPrefHeight(height);
+        btn.setStyle(
+            "-fx-background-color: linear-gradient(from 0% 0% to 100% 100%, " + ORANGE_MAIN + ", " + ORANGE_DEEP + ");" +
+            "-fx-text-fill: white;" +
+            "-fx-font-weight: bold;" +
+            "-fx-font-size: 12.5px;" +
+            "-fx-background-radius: 12px;" +
+            "-fx-cursor: hand;"
+        );
+        btn.setEffect(new DropShadow(10, 0, 4, Color.rgb(255, 122, 26, 0.35)));
+
+        btn.setOnMouseEntered(e -> {
+            btn.setEffect(new DropShadow(16, 0, 6, Color.rgb(255, 122, 26, 0.5)));
+            TranslateTransition tt = new TranslateTransition(Duration.millis(120), btn);
+            tt.setToY(-2);
+            tt.play();
+        });
+        btn.setOnMouseExited(e -> {
+            btn.setEffect(new DropShadow(10, 0, 4, Color.rgb(255, 122, 26, 0.35)));
+            TranslateTransition tt = new TranslateTransition(Duration.millis(120), btn);
+            tt.setToY(0);
+            tt.play();
+        });
+        return btn;
+    }
+
+    private Button createGhostButton(String text, double width, double height) {
+        Button btn = new Button(text);
+        btn.setPrefWidth(width);
+        btn.setPrefHeight(height);
+        btn.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1.5px;" +
+            "-fx-border-radius: 10px;" +
+            "-fx-background-radius: 10px;" +
+            "-fx-text-fill: " + TEXT_INK + ";" +
+            "-fx-font-size: 11.5px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-cursor: hand;"
+        );
+
+        btn.setOnMouseEntered(e -> {
+            btn.setStyle(
+                "-fx-background-color: " + BLUE_SOFT + ";" +
+                "-fx-border-color: " + BLUE_PRIMARY + ";" +
+                "-fx-border-width: 1.5px;" +
+                "-fx-border-radius: 10px;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-text-fill: " + BLUE_PRIMARY + ";" +
+                "-fx-font-size: 11.5px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-cursor: hand;"
+            );
+        });
+        btn.setOnMouseExited(e -> {
+            btn.setStyle(
+                "-fx-background-color: transparent;" +
+                "-fx-border-color: " + LINE_COLOR + ";" +
+                "-fx-border-width: 1.5px;" +
+                "-fx-border-radius: 10px;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-text-fill: " + TEXT_INK + ";" +
+                "-fx-font-size: 11.5px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-cursor: hand;"
+            );
+        });
+        return btn;
+    }
+
+    private void styleInputField(TextField tf) {
+        tf.setStyle(
+            "-fx-background-color: " + BG_PAGE + ";" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1.5px;" +
+            "-fx-border-radius: 10px;" +
+            "-fx-background-radius: 10px;" +
+            "-fx-text-fill: " + TEXT_INK + ";" +
+            "-fx-prompt-text-fill: " + TEXT_MUTED + ";" +
+            "-fx-font-size: 12px;"
+        );
+        tf.focusedProperty().addListener((obs, oldV, newV) -> {
+            if (newV) {
+                tf.setStyle(
+                    "-fx-background-color: white;" +
+                    "-fx-border-color: " + BLUE_PRIMARY + ";" +
+                    "-fx-border-width: 2px;" +
+                    "-fx-border-radius: 10px;" +
+                    "-fx-background-radius: 10px;" +
+                    "-fx-text-fill: " + TEXT_INK + ";" +
+                    "-fx-font-size: 12px;"
+                );
+            } else {
+                styleInputField(tf);
+            }
+        });
+    }
+
+    private void styleComboBox(ComboBox<String> cb) {
+        cb.setStyle(
+            "-fx-background-color: " + BG_PAGE + ";" +
+            "-fx-border-color: " + LINE_COLOR + ";" +
+            "-fx-border-width: 1.5px;" +
+            "-fx-border-radius: 10px;" +
+            "-fx-background-radius: 10px;" +
+            "-fx-font-size: 12px;"
+        );
+    }
+
+    private String tableHeaderStyle() {
+        return "-fx-text-fill: " + TEXT_MUTED + "; -fx-font-size: 11px; -fx-font-weight: bold; -fx-letter-spacing: 0.5px;";
+    }
+
+    private String fmt(double v) {
+        return String.format("%,.0f", v);
+    }
+
+    private void transitionTo(Node newNode) {
+        contentArea.getChildren().setAll(newNode);
+        newNode.setOpacity(0);
+        newNode.setTranslateY(15);
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(250), newNode);
+        fadeIn.setFromValue(0);
+        fadeIn.setToValue(1);
+        TranslateTransition slideIn = new TranslateTransition(Duration.millis(250), newNode);
+        slideIn.setFromY(15);
+        slideIn.setToY(0);
+        new ParallelTransition(fadeIn, slideIn).play();
+    }
+
+    private void spawnFloatingOrbs() {
+        Timeline t = new Timeline(new KeyFrame(Duration.seconds(3), e -> {
+            Circle c = new Circle(Math.random() * 4 + 2);
+            c.setFill(Color.web(Math.random() > 0.5 ? BLUE_PRIMARY : ORANGE_MAIN, 0.08));
+            c.setLayoutX(Math.random() * 1360);
+            c.setLayoutY(860);
+            backgroundPane.getChildren().add(c);
+
+            TranslateTransition rise = new TranslateTransition(Duration.seconds(16 + Math.random() * 10), c);
+            rise.setByY(-940);
+            rise.setInterpolator(Interpolator.LINEAR);
+
+            FadeTransition fade = new FadeTransition(Duration.seconds(16 + Math.random() * 10), c);
+            fade.setFromValue(0.15);
+            fade.setToValue(0);
+
+            ParallelTransition pt = new ParallelTransition(rise, fade);
+            pt.setOnFinished(ev -> backgroundPane.getChildren().remove(c));
+            pt.play();
+        }));
+        t.setCycleCount(Animation.INDEFINITE);
+        t.play();
+    }
+
+    // ================================================================
+    // OPERATIONAL DATA SEEDING (COURSES & INSPECTIONS)
+    // ================================================================
+    private void initOperationalDemoData() {
+        if (trainingCourses.isEmpty()) {
+            trainingCourses.add(new TrainingCourse("Working-at-Heights (Unit Standard 229998)", "Maseru Rig Facility (Sea-Point)", "Mpho Matsoso", 16, "2024-11-20", "Confirmed"));
+            trainingCourses.add(new TrainingCourse("First Aid Level 1 & Emergency Trauma", "Johannesburg Training Hub", "K. Sithole", 14, "2024-11-22", "Confirmed"));
+            trainingCourses.add(new TrainingCourse("Fall Arrest Rigging & Lifeline Inspection", "Maseru Rig Facility (Sea-Point)", "Mpho Matsoso", 12, "2024-11-27", "Needs Venue"));
+            trainingCourses.add(new TrainingCourse("Tower Climbing & Telecommunications Safety", "Vodacom Lesotho Site", "T. Molapo", 10, "2024-12-02", "Confirmed"));
+        }
+
+        if (siteInspections.isEmpty()) {
+            siteInspections.add(new SiteInspection("Maseru Mall Construction Extension", "Kamohelo Rantho", "Medium Risk", "2024-11-21", "Scheduled"));
+            siteInspections.add(new SiteInspection("Letseng Diamond Mining Pit Rig #3", "Kamohelo Rantho", "High Risk", "2024-11-18", "Passed"));
+            siteInspections.add(new SiteInspection("Katse Dam Hydro Intake Inspection", "Lisebo Mohapi", "Low Risk", "2024-11-28", "Findings Open"));
+            siteInspections.add(new SiteInspection("Econet Lesotho Mast Maintenance Depot", "Kamohelo Rantho", "Medium Risk", "2024-12-05", "Passed"));
+        }
+    }
+
+    // ================================================================
+    // MONGODB DATA SEEDING & FETCHING
+    // ================================================================
+    private void seedBalanceSheetIfEmpty() {
+        if (collection != null && collection.countDocuments() == 0) {
+            collection.insertOne(new Document("category", CAT_CA).append("name", "Cash and Cash Equivalents").append("amount", 620000.0));
+            collection.insertOne(new Document("category", CAT_CA).append("name", "Bank Balances — Stanbic & Nedbank").append("amount", 215000.0));
+            collection.insertOne(new Document("category", CAT_CA).append("name", "Accounts Receivable (Trade Debtors)").append("amount", 340000.0));
+            collection.insertOne(new Document("category", CAT_CA).append("name", "Inventory — Fall Arrest Gear & Safety Files").append("amount", 165000.0));
+            collection.insertOne(new Document("category", CAT_CA).append("name", "Prepaid ISO Accreditation Fees & Licences").append("amount", 42000.0));
+
+            collection.insertOne(new Document("category", CAT_NCA).append("name", "Maseru & Regional Training Rig Structures").append("amount", 480000.0));
+            collection.insertOne(new Document("category", CAT_NCA).append("name", "Site Audit & Testing Mobile Vehicles").append("amount", 510000.0));
+            collection.insertOne(new Document("category", CAT_NCA).append("name", "Specialized Rigging & Heights Gear").append("amount", 230000.0));
+
+            collection.insertOne(new Document("category", CAT_CL).append("name", "Trade Payables (Safety Harness Suppliers)").append("amount", 195000.0));
+            collection.insertOne(new Document("category", CAT_CL).append("name", "Short-Term Working Capital Facility").append("amount", 110000.0));
+            collection.insertOne(new Document("category", CAT_CL).append("name", "Accrued Instructor & Auditor Fees").append("amount", 65000.0));
+
+            collection.insertOne(new Document("category", CAT_NCL).append("name", "Training Facility Lease Obligations").append("amount", 280000.0));
+            collection.insertOne(new Document("category", CAT_NCL).append("name", "Equipment Asset Finance").append("amount", 190000.0));
+
+            collection.insertOne(new Document("category", CAT_EQ).append("name", "Share Capital").append("amount", 850000.0));
+            collection.insertOne(new Document("category", CAT_EQ).append("name", "Retained Earnings").append("amount", 487000.0));
+        }
+    }
+
+    private void seedSalesIfEmpty() {
+        if (salesCollection != null && salesCollection.countDocuments() == 0) {
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-001")
+                .append("clientName", "Maseru Construction Consortium")
+                .append("serviceType", "Working-at-Heights Certification")
+                .append("amount", 145000.0)
+                .append("status", "Paid")
+                .append("date", "2024-10-04")
+                .append("office", "Maseru Branch"));
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-002")
+                .append("clientName", "Letseng Diamond Mine")
+                .append("serviceType", "Contractor Safety Files & Legal Register")
+                .append("amount", 280000.0)
+                .append("status", "Paid")
+                .append("date", "2024-10-12")
+                .append("office", "Lesotho Highlands"));
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-003")
+                .append("clientName", "Econet Telecom Lesotho")
+                .append("serviceType", "Tower Climbing & Fall Arrest Training")
+                .append("amount", 95000.0)
+                .append("status", "Pending")
+                .append("date", "2024-10-25")
+                .append("office", "Maseru HQ"));
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-004")
+                .append("clientName", "Vodacom Lesotho Tower Division")
+                .append("serviceType", "Comprehensive Site Compliance Audit")
+                .append("amount", 115000.0)
+                .append("status", "Paid")
+                .append("date", "2024-11-01")
+                .append("office", "Maseru HQ"));
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-005")
+                .append("clientName", "Lesotho Highlands Development Authority (LHDA)")
+                .append("serviceType", "HSE Site Audit & Hazard Identification")
+                .append("amount", 185000.0)
+                .append("status", "Pending")
+                .append("date", "2024-11-08")
+                .append("office", "Katse Operations"));
+            salesCollection.insertOne(new Document("invoiceNo", "INV-2024-006")
+                .append("clientName", "Standard Lesotho Bank Properties")
+                .append("serviceType", "Emergency Evacuation & Fire Safety Training")
+                .append("amount", 68000.0)
+                .append("status", "Overdue")
+                .append("date", "2024-09-18")
+                .append("office", "Maseru Branch"));
+        }
+    }
+
+    private void seedProcurementIfEmpty() {
+        if (procurementCollection != null && procurementCollection.countDocuments() == 0) {
+            procurementCollection.insertOne(new Document("orderNo", "PO-2024-101")
+                .append("vendorName", "Petzl Africa Safety Equipment")
+                .append("expenseCategory", "Full Body Harnesses & Lanyards")
+                .append("amount", 78000.0)
+                .append("status", "Approved & Paid")
+                .append("date", "2024-10-02")
+                .append("branch", "Maseru Training Center"));
+            procurementCollection.insertOne(new Document("orderNo", "PO-2024-102")
+                .append("vendorName", "SafetyZone Industrial Supplies")
+                .append("expenseCategory", "Safety Helmets, Carabiners & Fall Arresters")
+                .append("amount", 44000.0)
+                .append("status", "Approved & Paid")
+                .append("date", "2024-10-15")
+                .append("branch", "South Africa Hub"));
+            procurementCollection.insertOne(new Document("orderNo", "PO-2024-103")
+                .append("vendorName", "Maluti Fleet Services")
+                .append("expenseCategory", "Site Audit Vehicle Fuel & Servicing")
+                .append("amount", 28500.0)
+                .append("status", "Approved & Paid")
+                .append("date", "2024-10-22")
+                .append("branch", "Maseru Office"));
+            procurementCollection.insertOne(new Document("orderNo", "PO-2024-104")
+                .append("vendorName", "Apex Calibration & Load Testing Ltd")
+                .append("expenseCategory", "Rigging Cable & Load Cell Certification")
+                .append("amount", 32000.0)
+                .append("status", "Awaiting Payment")
+                .append("date", "2024-11-03")
+                .append("branch", "Maseru Training Center"));
+            procurementCollection.insertOne(new Document("orderNo", "PO-2024-105")
+                .append("vendorName", "LexisNexis Legal Registers")
+                .append("expenseCategory", "HSE Legislation & Safety File Templates")
+                .append("amount", 19500.0)
+                .append("status", "Pending Approval")
+                .append("date", "2024-11-10")
+                .append("branch", "Central Consulting"));
+        }
+    }
+
+    private void loadAllDataFromDB() {
+        records.clear();
+        salesRecords.clear();
+        procurementRecords.clear();
+
+        if (collection != null) {
+            for (Document doc : collection.find()) {
+                records.add(new Record(
+                    doc.getObjectId("_id"),
+                    doc.getString("category"),
+                    doc.getString("name"),
+                    doc.getDouble("amount")
+                ));
+            }
+        }
+
+        if (salesCollection != null) {
+            for (Document doc : salesCollection.find()) {
+                salesRecords.add(new SaleInvoice(
+                    doc.getObjectId("_id"),
+                    doc.getString("invoiceNo"),
+                    doc.getString("clientName"),
+                    doc.getString("serviceType"),
+                    doc.getDouble("amount"),
+                    doc.getString("status"),
+                    doc.getString("date"),
+                    doc.getString("office") != null ? doc.getString("office") : "Maseru Office"
+                ));
+            }
+        }
+
+        if (procurementCollection != null) {
+            for (Document doc : procurementCollection.find()) {
+                procurementRecords.add(new ProcurementOrder(
+                    doc.getObjectId("_id"),
+                    doc.getString("orderNo"),
+                    doc.getString("vendorName"),
+                    doc.getString("expenseCategory"),
+                    doc.getDouble("amount"),
+                    doc.getString("status"),
+                    doc.getString("date"),
+                    doc.getString("branch") != null ? doc.getString("branch") : "Maseru Branch"
+                ));
+            }
+        }
+    }
+
+    private void seedInMemoryFallback() {
+        if (records.isEmpty()) {
+            records.add(new Record(new ObjectId(), CAT_CA, "Cash and Cash Equivalents", 620000.0));
+            records.add(new Record(new ObjectId(), CAT_CA, "Bank Balances — Stanbic & Nedbank", 215000.0));
+            records.add(new Record(new ObjectId(), CAT_CA, "Accounts Receivable (Trade Debtors)", 340000.0));
+            records.add(new Record(new ObjectId(), CAT_CA, "Inventory — Fall Arrest Gear & Safety Files", 165000.0));
+            records.add(new Record(new ObjectId(), CAT_CA, "Prepaid ISO Accreditation Fees & Licences", 42000.0));
+            records.add(new Record(new ObjectId(), CAT_NCA, "Maseru & Regional Training Rig Structures", 480000.0));
+            records.add(new Record(new ObjectId(), CAT_NCA, "Site Audit & Testing Mobile Vehicles", 510000.0));
+            records.add(new Record(new ObjectId(), CAT_NCA, "Specialized Rigging & Heights Gear", 230000.0));
+            records.add(new Record(new ObjectId(), CAT_CL, "Trade Payables (Safety Harness Suppliers)", 195000.0));
+            records.add(new Record(new ObjectId(), CAT_CL, "Short-Term Working Capital Facility", 110000.0));
+            records.add(new Record(new ObjectId(), CAT_CL, "Accrued Instructor & Auditor Fees", 65000.0));
+            records.add(new Record(new ObjectId(), CAT_NCL, "Training Facility Lease Obligations", 280000.0));
+            records.add(new Record(new ObjectId(), CAT_NCL, "Equipment Asset Finance", 190000.0));
+            records.add(new Record(new ObjectId(), CAT_EQ, "Share Capital", 850000.0));
+            records.add(new Record(new ObjectId(), CAT_EQ, "Retained Earnings", 487000.0));
+        }
+
+        if (salesRecords.isEmpty()) {
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-001", "Maseru Construction Consortium", "Working-at-Heights Certification", 145000.0, "Paid", "2024-10-04", "Maseru Branch"));
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-002", "Letseng Diamond Mine", "Contractor Safety Files & Legal Register", 280000.0, "Paid", "2024-10-12", "Lesotho Highlands"));
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-003", "Econet Telecom Lesotho", "Tower Climbing & Fall Arrest Training", 95000.0, "Pending", "2024-10-25", "Maseru HQ"));
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-004", "Vodacom Lesotho Tower Division", "Comprehensive Site Compliance Audit", 115000.0, "Paid", "2024-11-01", "Maseru HQ"));
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-005", "LHDA (Lesotho Highlands Dev)", "HSE Site Audit & Hazard Identification", 185000.0, "Pending", "2024-11-08", "Katse Operations"));
+            salesRecords.add(new SaleInvoice(new ObjectId(), "INV-2024-006", "Standard Lesotho Bank Properties", "Emergency Evacuation & Fire Safety Training", 68000.0, "Overdue", "2024-09-18", "Maseru Branch"));
+        }
+
+        if (procurementRecords.isEmpty()) {
+            procurementRecords.add(new ProcurementOrder(new ObjectId(), "PO-2024-101", "Petzl Africa Safety Equipment", "Full Body Harnesses & Lanyards", 78000.0, "Approved & Paid", "2024-10-02", "Maseru Training Center"));
+            procurementRecords.add(new ProcurementOrder(new ObjectId(), "PO-2024-102", "SafetyZone Industrial Supplies", "Safety Helmets, Carabiners & Fall Arresters", 44000.0, "Approved & Paid", "2024-10-15", "South Africa Hub"));
+            procurementRecords.add(new ProcurementOrder(new ObjectId(), "PO-2024-103", "Maluti Fleet Services", "Site Audit Vehicle Fuel & Servicing", 28500.0, "Approved & Paid", "2024-10-22", "Maseru Office"));
+            procurementRecords.add(new ProcurementOrder(new ObjectId(), "PO-2024-104", "Apex Calibration & Load Testing Ltd", "Rigging Cable & Load Cell Certification", 32000.0, "Awaiting Payment", "2024-11-03", "Maseru Training Center"));
+            procurementRecords.add(new ProcurementOrder(new ObjectId(), "PO-2024-105", "LexisNexis Legal Registers", "HSE Legislation & Safety File Templates", 19500.0, "Pending Approval", "2024-11-10", "Central Consulting"));
+        }
+    }
+
+    // ================================================================
+    // TOTALS & RATIOS CALCULATIONS
+    // ================================================================
+    private double totalOf(String category) {
+        return records.stream().filter(r -> r.category.equals(category)).mapToDouble(r -> r.amount).sum();
+    }
+    private double totalCurrentAssets()        { return totalOf(CAT_CA); }
+    private double totalNonCurrentAssets()     { return totalOf(CAT_NCA); }
+    private double totalAssets()               { return totalCurrentAssets() + totalNonCurrentAssets(); }
+    private double totalCurrentLiabilities()   { return totalOf(CAT_CL); }
+    private double totalNonCurrentLiabilities(){ return totalOf(CAT_NCL); }
+    private double totalLiabilities()          { return totalCurrentLiabilities() + totalNonCurrentLiabilities(); }
+    private double totalEquity()               { return totalOf(CAT_EQ); }
+    private double totalSalesRevenue()         { return salesRecords.stream().mapToDouble(s -> s.amount).sum(); }
+    private double totalSalesCollected()       { return salesRecords.stream().filter(s -> "Paid".equalsIgnoreCase(s.status)).mapToDouble(s -> s.amount).sum(); }
+    private double totalAccountsReceivable()   { return salesRecords.stream().filter(s -> !"Paid".equalsIgnoreCase(s.status)).mapToDouble(s -> s.amount).sum(); }
+    private double totalProcurementExpenses()  { return procurementRecords.stream().mapToDouble(p -> p.amount).sum(); }
+    private double totalProcurementPaid()      { return procurementRecords.stream().filter(p -> "Approved & Paid".equalsIgnoreCase(p.status)).mapToDouble(p -> p.amount).sum(); }
+    private double totalAccountsPayable()      { return procurementRecords.stream().filter(p -> !"Approved & Paid".equalsIgnoreCase(p.status)).mapToDouble(p -> p.amount).sum(); }
+    private double operationalNetProfit()      { return totalSalesRevenue() - totalProcurementExpenses(); }
+
+    private double currentRatio() {
+        double cl = totalCurrentLiabilities();
+        return cl == 0 ? 0 : totalCurrentAssets() / cl;
+    }
+
+    private double quickRatio() {
+        double cl = totalCurrentLiabilities();
+        if (cl == 0) return 0;
+        double inv = records.stream()
+            .filter(r -> r.category.equals(CAT_CA) && r.name.toLowerCase().contains("inventory"))
+            .mapToDouble(r -> r.amount).sum();
+        double pre = records.stream()
+            .filter(r -> r.category.equals(CAT_CA) && r.name.toLowerCase().contains("prepaid"))
+            .mapToDouble(r -> r.amount).sum();
+        return (totalCurrentAssets() - inv - pre) / cl;
+    }
+
+    private double debtToEquity() {
+        double eq = totalEquity();
+        return eq == 0 ? 0 : totalLiabilities() / eq;
+    }
+
+    private double netProfitMargin() {
+        double rev = totalSalesRevenue() > 0 ? totalSalesRevenue() : 3_000_000;
+        double prof = operationalNetProfit() > 0 ? operationalNetProfit() : 380_000;
+        return (prof / rev) * 100;
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
