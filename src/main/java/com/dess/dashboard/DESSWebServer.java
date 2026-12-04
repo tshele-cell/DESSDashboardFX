@@ -442,17 +442,81 @@ function showTab(tab,btn){
     ]}});
   } else {
     const label=DEPTS.find(x=>x[0]===tab)?.[1]||'Department';
-    const rows={
-      train:[['Working at Heights (US 229998)','Maseru Rig Facility','Mpho Matsoso','Confirmed'],['First Aid Level 1 & 2','Johannesburg Hub','K. Sithole','Pending']],
-      files:[['Letseng Diamond Mine','Contractor Legal Safety File V4','Rethabile Nkoe','Published'],['Vodacom Lesotho Towers','Rigging Hazard Task Plan','Dr. K. Maseli','Awaiting Approval']],
-      site:[['Letseng Diamond Mining Pit Rig #3','Kamohelo Rantho','High Risk','Passed'],['Katse Dam Hydro Intake','Lisebo Mohapi','Low Risk','Findings Open']],
-      env:[['Water Use Licence (WUL)','Maseru Regional Ops','2025-09-15','Valid'],['Air Quality & Dust Permit','Katse Mining Corridor','2024-12-18','Expiring Soon']],
-      hr:[['Mpho Matsoso','Lead Heights Facilitator','Maseru Rig','Active On Duty'],['Nthabiseng Lerotholi','Maseru Front Desk Head','Maseru Office','Leave Pending (2-5 Dec)']],
-      it:[['sysadmin','Created user lerato.ntsane','IT_ADMIN','Pending Review'],['unknown_ip','Failed login attempt','BLOCKED','Blocked']]
-    }[tab]||data.accounts.slice(0,6).map(a=>[a.category,a.name,fmt(a.amount),'Active']);
+    if(!window._deptState){
+      window._deptState={
+        train:[
+          ['Working at Heights (US 229998)','Maseru Rig Facility (Sea-Point)','Mpho Matsoso',14,'2024-11-25','Confirmed'],
+          ['First Aid Level 1 & 2','Johannesburg Training Hub','K. Sithole',18,'2024-11-28','Pending'],
+          ['Confined Space Entry','On-site Client Rig (Mines)','Mpho Matsoso',12,'2024-12-02','Confirmed'],
+          ['Basic Fire Fighting & Evacuation','Maseru Rig Facility (Sea-Point)','Masechaba Raleie',20,'2024-12-05','Pending'],
+          ['Scaffold Erector & Inspector','Johannesburg Training Hub','K. Sithole',10,'2024-12-09','Confirmed'],
+          ['Fall Arrest & Rescue (US 229994)','Maseru Rig Facility (Sea-Point)','Mpho Matsoso',16,'2024-12-12','Confirmed']
+        ],
+        files:[
+          ['Letseng Diamond Mine','Contractor Legal Safety File V4','2025-08-15','Rethabile Nkoe','Published'],
+          ['Vodacom Lesotho Towers','Rigging Hazard Identification & Task Plan','2025-04-10','Dr. K. Maseli','Awaiting Approval'],
+          ['Highveld Steel & Scaffold Ltd','Scaffolding Safety & Fall Protection Dossier','2025-03-20','Rethabile Nkoe','Draft'],
+          ['LHDA Polihali Dam','Hydro Construction HSE File – Phase 2','2025-10-01','Dr. K. Maseli','Published'],
+          ['Econet Telecom Lesotho','Telecommunications Mast Climbing File','2025-02-28','Rethabile Nkoe','Awaiting Approval']
+        ],
+        site:[
+          ['Letseng Diamond Mining Pit Rig #3','Kamohelo Rantho','High Risk','2024-11-18','Passed'],
+          ['Katse Dam Hydro Intake Inspection','Lisebo Mohapi','Low Risk','2024-11-28','Findings Open'],
+          ['Maseru Mall Construction Extension','Kamohelo Rantho','Medium Risk','2024-11-21','Scheduled'],
+          ['LHDA Polihali Dam Construction Zone','Kamohelo Rantho','High Risk','2024-10-17','Findings Open'],
+          ['Highveld Steel SA Operations (JHB)','T. Molapo','High Risk','2024-11-05','Passed']
+        ],
+        env:[
+          ['Water Use Licence (WUL) Monitoring','Maseru Regional Operations','2025-09-15','98% Compliant','Valid'],
+          ['Air Quality & Dust Fall Emissions Permit','Katse Highlands Mining Corridor','2024-12-18','91% Compliant','Expiring Soon'],
+          ['Environmental Noise Boundary Monitoring','Letseng Process Plant Boundary','2024-11-30','84% Review Due','Action Required'],
+          ['Hazardous Chemical & Oil Waste Licence','SA Logistics Hub Depot','2025-11-30','96% Compliant','Valid']
+        ],
+        hr:[
+          ['Mpho Matsoso','Lead Working-at-Heights Facilitator','Maseru Training Rig','Active On Duty','HR Manager (N. Lerotholi)'],
+          ['Nthabiseng Lerotholi','Maseru Front Desk & Admin Head','Maseru Front Desk','Leave Pending (2-5 Dec)','Awaiting MD (Dr. K. Maseli)'],
+          ['K. Sithole','First Aid & Emergency Trainer','Johannesburg Hub','Leave Pending (9-11 Dec)','Awaiting HR Manager'],
+          ['Kamohelo Rantho','Senior Site SHE Inspector','Field Ops (Lesotho)','Active On Duty','HR Manager (N. Lerotholi)']
+        ],
+        it:[
+          ['admin','Executive director approval sign-off','EXECUTIVE_ADMIN','Today 10:14','Verified','Lefa Molefe (Security Admin)'],
+          ['sysadmin','Created new user account — lerato.ntsane','IT_ADMIN','2024-11-15 09:00','Pending Review','Awaiting Security Admin'],
+          ['unknown_ip','Failed login attempt (3 incorrect passwords)','BLOCKED','Yesterday 22:05','Blocked','Lefa Molefe (Security Admin)']
+        ]
+      };
+    }
+    const st=window._deptState;
+    let formHtml='';
+    if(tab==='train'){
+      formHtml=`<div class="card" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <b style="color:#0B4FD6">➕ Schedule Course:</b>
+        <input id="cName" placeholder="Course Name (e.g. Heights US 229998)" style="width:230px">
+        <select id="cVenue" style="width:210px"><option>Maseru Rig Facility (Sea-Point)</option><option>Johannesburg Training Hub</option><option>On-site Client Rig (Mines)</option></select>
+        <input id="cTrainer" value="Mpho Matsoso" style="width:140px">
+        <button onclick="st.train.unshift([cName.value||'Heights Refresher',cVenue.value,cTrainer.value,12,'2024-12-15','Pending']);showTab('train')" style="padding:8px 14px;border:none;border-radius:8px;background:#0B4FD6;color:#fff;font-weight:700;cursor:pointer">Schedule Course</button>
+      </div>`;
+    } else if(tab==='files'){
+      formHtml=`<div class="card" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <b style="color:#0B4FD6">➕ Build Safety File:</b>
+        <input id="fComp" placeholder="Client Company" style="width:200px">
+        <input id="fSpec" placeholder="Safety File Specification" style="width:230px">
+        <button onclick="st.files.unshift([fComp.value||'New Client',fSpec.value||'ISO 45001 Safety File','2025-12-31','Rethabile Nkoe','Draft']);showTab('files')" style="padding:8px 14px;border:none;border-radius:8px;background:#0B4FD6;color:#fff;font-weight:700;cursor:pointer">Create File</button>
+      </div>`;
+    }
+    const rows=st[tab]||data.accounts.slice(0,8).map(a=>[a.category,a.name,fmt(a.amount),'Active']);
+    const actBtn=(r,i)=>{
+      if(tab==='train'&&r[5]!=='Confirmed')return `<button onclick="window._deptState.train[${i}][5]='Confirmed';showTab('train')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Confirm</button>`;
+      if(tab==='files'&&r[4]!=='Published')return `<button onclick="window._deptState.files[${i}][4]='Published';showTab('files')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Publish</button>`;
+      if(tab==='site'&&r[4]!=='Passed')return `<button onclick="window._deptState.site[${i}][4]='Passed';showTab('site')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Mark Passed</button>`;
+      if(tab==='env'&&r[4]!=='Valid')return `<button onclick="window._deptState.env[${i}][4]='Valid';window._deptState.env[${i}][2]='2026-12-31';showTab('env')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Renew</button>`;
+      if(tab==='hr'&&r[3].includes('Pending'))return `<button onclick="window._deptState.hr[${i}][3]='Leave Approved';window._deptState.hr[${i}][4]='Approved by '+user.fullName;showTab('hr')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Approve</button>`;
+      if(tab==='it'&&r[4]==='Pending Review')return `<button onclick="window._deptState.it[${i}][4]='Verified';window._deptState.it[${i}][5]=user.fullName;showTab('it')" style="margin-left:6px;padding:3px 9px;border:none;border-radius:6px;background:#0B4FD6;color:#fff;font-size:11px;font-weight:700;cursor:pointer">Verify</button>`;
+      return '';
+    };
     mainContent.innerHTML=`
       <div class="banner"><div style="font-size:15px;font-weight:700">${label} <span class="role-pill">Active Role: ${user.role}</span></div><div style="font-size:12px;color:#5B6B8C;margin-top:4px">Departmental workspace synced with DESS Group governance and branch visibility rules.</div></div>
-      <div class="card"><table><thead><tr><th>Item / Staff</th><th>Details / Location</th><th>Owner / Metric</th><th>Status / Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="${r[3]==='Confirmed'||r[3]==='Published'||r[3]==='Passed'||r[3]==='Valid'||r[3]==='Active On Duty'||r[3]==='Active'?'badge-b':'badge-o'}">${r[3]}</span></td></tr>`).join('')}</tbody></table></div>`;
+      ${formHtml}
+      <div class="card"><table><tbody>${rows.map((r,i)=>{const s=r[r.length-1];const ok=['Confirmed','Published','Passed','Valid','Active On Duty','Verified','Active','Leave Approved'].includes(s);return `<tr>${r.slice(0,-1).map((c,ci)=>`<td>${ci===0?'<b>'+c+'</b>':c}</td>`).join('')}<td><span class="${ok?'badge-b':'badge-o'}">${s}</span>${actBtn(r,i)}</td></tr>`;}).join('')}</tbody></table></div>`;
   }
 }
 async function addAcc(){
